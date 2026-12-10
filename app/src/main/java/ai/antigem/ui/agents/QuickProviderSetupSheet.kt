@@ -64,6 +64,7 @@ import ai.antigem.data.agent.QuickProviderSyncRequest
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.theme.QuotaGreen
+import ai.antigem.ui.components.label
 import kotlinx.coroutines.launch
 
 /**

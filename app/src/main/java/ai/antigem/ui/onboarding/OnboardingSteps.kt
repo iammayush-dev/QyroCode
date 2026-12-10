@@ -345,7 +345,7 @@ internal fun AgentsStep(selected: Set<AgentKind>, onSelect: (Set<AgentKind>) -> 
             )
         }
     ) {
-        val onboardingContext = LocalContext.current
+        val onboardingContext = androidx.compose.ui.platform.LocalContext.current
         var showQuickProvider by remember { mutableStateOf(false) }
 
         AgentSelector(selected, onSelect, modifier = Modifier.staggerIn(2), allowEmpty = true)
