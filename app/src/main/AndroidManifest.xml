@@ -294,13 +294,13 @@
 
         <!-- Termux Open Activity (termux-open / termux-open-url / xdg-open activity intent targets) -->
         <activity
-            android:name="ai.antigem.app.TermuxOpenActivity"
+            android:name="ai.qyrocod.app.TermuxOpenActivity"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
-                <action android:name="ai.antigem.app.TermuxUrlOpenActivity" />
-                <action android:name="ai.antigem.app.TermuxOpenActivity" />
+                <action android:name="${applicationId}.app.TermuxUrlOpenActivity" />
+                <action android:name="${applicationId}.app.TermuxOpenActivity" />
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -309,22 +309,22 @@
 
         <!-- Termux System Receiver (termux-setup-storage, reload_style) -->
         <receiver
-            android:name="ai.antigem.app.TermuxSystemReceiver"
+            android:name="ai.qyrocod.app.TermuxSystemReceiver"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND">
             <intent-filter>
-                <action android:name="ai.antigem.app.request_storage_permissions" />
-                <action android:name="ai.antigem.app.reload_style" />
+                <action android:name="${applicationId}.app.request_storage_permissions" />
+                <action android:name="${applicationId}.app.reload_style" />
             </intent-filter>
         </receiver>
 
         <!-- Termux Open Receiver (termux-open, termux-open-url, xdg-open) -->
         <receiver
-            android:name="ai.antigem.app.TermuxOpenReceiver"
+            android:name="ai.qyrocod.app.TermuxOpenReceiver"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND">
             <intent-filter>
-                <action android:name="ai.antigem.app.TermuxOpenReceiver" />
+                <action android:name="${applicationId}.app.TermuxOpenReceiver" />
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -344,7 +344,7 @@
 
         <!-- Termux Service (termux-wake-lock, termux-wake-unlock, termux-service-stop) -->
         <service
-            android:name="ai.antigem.app.TermuxService"
+            android:name="ai.qyrocod.app.TermuxService"
             android:enabled="true"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND"
@@ -407,9 +407,10 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Jarvis Quick Settings tile: tap to talk from anywhere -->
+        <!-- Jarvis Quick Settings tile: disabled for initial QyroCode release -->
         <service
             android:name="ai.antigem.data.jarvis.JarvisTileService"
+            android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_jarvis_mic"
             android:label="Jarvis"
@@ -733,7 +734,7 @@
         <activity
             android:name="ai.antigem.ui.settings.ManageSpaceActivity"
             android:exported="true"
-            android:label="AntiGem Space Manager"
+            android:label="QyroCode Space Manager"
             android:theme="@style/Theme.Gemini">
             <intent-filter>
                 <action android:name="android.intent.action.MANAGE_SPACE" />

@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
  * Settings → Jarvis. Values are read from any thread; every one is a StateFlow so the settings screen stays live.
  */
 object JarvisPreferences {
+    /** Feature flag gating Jarvis UI entry points for the initial QyroCode release. */
+    const val UI_ENABLED = false
     private var sp: SharedPreferences? = null
 
     /** One persisted value with a live flow. */

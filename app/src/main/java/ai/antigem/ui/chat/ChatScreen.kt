@@ -417,7 +417,8 @@ fun ChatScreen(
 
     val conversations by viewModel.conversations.collectAsState()
     val jarvisConversations by viewModel.jarvisConversations.collectAsState()
-    val jarvisEnabled by ai.antigem.data.jarvis.JarvisPreferences.enabled.state.collectAsState()
+    val jarvisPrefEnabled by ai.antigem.data.jarvis.JarvisPreferences.enabled.state.collectAsState()
+    val jarvisEnabled = ai.antigem.data.jarvis.JarvisPreferences.UI_ENABLED && jarvisPrefEnabled
     val currentConv by viewModel.currentConversation.collectAsState()
     // a Claude Code subagent's transcript: it can only be read
     val isReadOnlyChat = currentConv?.readOnly == true
