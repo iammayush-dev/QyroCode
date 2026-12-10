@@ -345,7 +345,24 @@ internal fun AgentsStep(selected: Set<AgentKind>, onSelect: (Set<AgentKind>) -> 
             )
         }
     ) {
+        val onboardingContext = LocalContext.current
+        var showQuickProvider by remember { mutableStateOf(false) }
+
         AgentSelector(selected, onSelect, modifier = Modifier.staggerIn(2), allowEmpty = true)
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.material3.OutlinedButton(
+            onClick = { showQuickProvider = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Quick Add Provider / Free Tier Key (Optional)")
+        }
+        if (showQuickProvider) {
+            val authPrefs = remember { ai.antigem.data.preferences.AuthPreferences(onboardingContext) }
+            ai.antigem.ui.agents.QuickProviderSetupSheet(
+                authPreferences = authPrefs,
+                onDismiss = { showQuickProvider = false }
+            )
+        }
         if (waitingForPlace) {
             Spacer(Modifier.height(12.dp))
             Text(L.onboarding.steps.agentsLater, fontSize = 12.sp, lineHeight = 17.sp, color = AppColors.textSecondary, textAlign = TextAlign.Center)

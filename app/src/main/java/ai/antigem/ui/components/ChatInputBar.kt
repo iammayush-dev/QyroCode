@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HeadsetMic
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.*
@@ -191,6 +192,7 @@ fun ChatInputBar(
     textFieldState: TextFieldState,
     onOpenModelSelector: () -> Unit,
     onOpenThinkingSelector: () -> Unit,
+    onOpenQuickProviderSetup: (() -> Unit)? = null,
     isStreaming: Boolean,
     isBackgroundActive: Boolean = false,
     onSendMessage: (String) -> Unit,
@@ -1359,6 +1361,29 @@ fun ChatInputBar(
                                         contentDescription = L.components.chatInputBar.switchModel,
                                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                         modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (onOpenQuickProviderSetup != null) {
+                            Surface(
+                                onClick = {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
+                                    onOpenQuickProviderSetup()
+                                },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.background,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                                modifier = Modifier.padding(end = 4.dp).size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Bolt,
+                                        contentDescription = "Quick Add Provider / Free Tier",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }

@@ -648,6 +648,7 @@ fun ChatScreen(
     }
 
     var showModelSelector by remember { mutableStateOf(false) }
+    var showQuickProviderSetup by remember { mutableStateOf(false) }
     var showThinkingSelector by remember { mutableStateOf(false) }
     var showTerminalInspector by remember { mutableStateOf(false) }
     var showLocalTerminalDialog by rememberSaveable { mutableStateOf(false) }
@@ -3690,6 +3691,11 @@ fun ChatScreen(
                         keyboardController?.hide()
                         showThinkingSelector = true
                     },
+                    onOpenQuickProviderSetup = {
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
+                        showQuickProviderSetup = true
+                    },
                     isStreaming = isActivelyRunning,
                     isBackgroundActive = isBackgroundActive,
                     onSendMessage = { text ->
@@ -3862,6 +3868,13 @@ fun ChatScreen(
             onRefresh = { viewModel.refreshQuotas(force = true, showToastFeedback = true) },
             onSelectModel = { modelId -> viewModel.selectModel(modelId) },
             onDismiss = { showModelSelector = false }
+        )
+    }
+
+    if (showQuickProviderSetup) {
+        ai.antigem.ui.agents.QuickProviderSetupSheet(
+            authPreferences = viewModel.authPreferences,
+            onDismiss = { showQuickProviderSetup = false }
         )
     }
 

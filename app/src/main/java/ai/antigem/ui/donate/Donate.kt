@@ -31,8 +31,8 @@ object Donate {
         Link("🥟", { L.donate.page.buyMeAMomo }, "buymemomo.com/antigem", "https://buymemomo.com/antigem"),
     )
 
-    const val CONTRIBUTORS_URL = "https://github.com/antigem/antigem/graphs/contributors"
-    const val ISSUES_URL = "https://github.com/antigem/antigem/issues/new"
+    const val CONTRIBUTORS_URL = ai.antigem.data.config.QyroEndpoints.CONTRIBUTORS_URL
+    const val ISSUES_URL = ai.antigem.data.config.QyroEndpoints.ISSUES_URL
 
     private const val FILE = "donate_ask"
     private const val K_START = "start"

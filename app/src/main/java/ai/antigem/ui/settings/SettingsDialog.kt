@@ -466,6 +466,7 @@ fun SettingsDialog(
     LaunchedEffect(initialSection) { if (initialSection != null) currentSection = initialSection }
     // Hoisted so the main list keeps its position while a sub-section is open
     val mainMenuScrollState = rememberScrollState()
+    var showQuickProviderSetup by remember { mutableStateOf(false) }
 
     // ---- search: open over the pages; a result opens its page, and Back from there comes back to the results
     var searchOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -782,6 +783,7 @@ fun SettingsDialog(
                         codex = codex,
                         dsh = dsh,
                         onSearch = { searchOpen = true },
+                        onOpenQuickProviderSetup = { showQuickProviderSetup = true },
                         onNavigate = { currentSection = it }
                     )
 
@@ -1229,6 +1231,13 @@ fun SettingsDialog(
                 )
             }
         }
+        if (showQuickProviderSetup) {
+            val authPrefs = remember { ai.antigem.data.preferences.AuthPreferences(context) }
+            ai.antigem.ui.agents.QuickProviderSetupSheet(
+                authPreferences = authPrefs,
+                onDismiss = { showQuickProviderSetup = false }
+            )
+        }
     }
     } // ProvideBouncyOverscroll
 }
@@ -1254,6 +1263,7 @@ private fun MainSettingsMenu(
     dsh: ai.antigem.data.agent.dsh.DshChatBackend? = null,
     enabledAgents: Set<ai.antigem.domain.model.AgentKind> = setOf(ai.antigem.domain.model.AgentKind.AGY),
     onSearch: (() -> Unit)? = null,
+    onOpenQuickProviderSetup: () -> Unit = {},
     onNavigate: (SettingsSection) -> Unit
 ) {
     val agyOn = ai.antigem.domain.model.AgentKind.AGY in enabledAgents
@@ -1379,6 +1389,14 @@ private fun MainSettingsMenu(
                     dshOn -> L.common.deepseekHarness
                     else -> L.common.antigravity
                 }),
+                SettingsRowItem(
+                    Icons.Outlined.Bolt,
+                    c.accentTeal,
+                    "Quick Add Provider / Free Tier",
+                    "1-Click Setup",
+                    QuotaGreen,
+                    onClick = onOpenQuickProviderSetup
+                ),
                 if (agyOn) row(SettingsSection.ANTIGRAVITY, Icons.Outlined.RocketLaunch, GeminiBlue,
                     if (activeMcp > 0) "$activeMcp MCP" else null) else null,
                 if (claude != null && claudeOn) row(SettingsSection.CLAUDE, Icons.Outlined.AutoAwesome, ClaudeAccent, claudeValue, claudeColor) else null,
@@ -1798,7 +1816,7 @@ private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
                     OutlinedButton(
                         onClick = {
                             try {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/antigem/termux-api/releases")))
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ai.antigem.data.config.QyroEndpoints.TERMUX_API_RELEASES_URL)))
                             } catch (_: Exception) {}
                         },
                         shape = RoundedCornerShape(8.dp),
@@ -10633,7 +10651,7 @@ private fun AboutSubScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/antigem/antigem"))
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ai.antigem.data.config.QyroEndpoints.REPO_URL))
                             context.startActivity(intent)
                         }
                 ) {
@@ -10660,7 +10678,7 @@ private fun AboutSubScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "github.com/antigem/antigem",
+                                    text = ai.antigem.data.config.QyroEndpoints.REPO_DISPLAY,
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -10681,7 +10699,7 @@ private fun AboutSubScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/antigem/antigem/releases"))
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ai.antigem.data.config.QyroEndpoints.RELEASES_URL))
                             context.startActivity(intent)
                         }
                 ) {

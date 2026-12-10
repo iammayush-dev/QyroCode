@@ -68,10 +68,12 @@ object FirstSetup {
         prefs?.edit()?.apply { if (value == null) remove(KEY_LINUX) else putString(KEY_LINUX, value.name) }?.apply()
     }
 
-    /** The agents ticked on the agents step (applied when the setup finishes); empty until then. */
+    /** The agents ticked on the agents step (applied when the setup finishes); defaults to OpenCode + DeepSeek Harness. */
     val agents: Set<AgentKind>
-        get() = prefs?.getStringSet(KEY_AGENTS, null).orEmpty()
-            .mapNotNull { n -> AgentKind.entries.firstOrNull { it.name == n } }.toSet()
+        get() {
+            val saved = prefs?.getStringSet(KEY_AGENTS, null) ?: return setOf(AgentKind.OPENCODE, AgentKind.DSH)
+            return saved.mapNotNull { n -> AgentKind.entries.firstOrNull { it.name == n } }.toSet()
+        }
 
     fun setAgents(value: Set<AgentKind>) {
         prefs?.edit()?.putStringSet(KEY_AGENTS, value.map { it.name }.toSet())?.apply()
