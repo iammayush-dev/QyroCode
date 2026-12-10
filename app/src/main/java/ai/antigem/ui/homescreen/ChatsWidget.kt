@@ -114,7 +114,7 @@ private fun ChatsContent(preview: Boolean) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                ImageProvider(R.mipmap.ic_launcher_round), "AntiGem",
+                ImageProvider(R.mipmap.ic_launcher_round), "QyroCode",
                 modifier = GlanceModifier.size(26.dp).clickable(open(ctx, HomeLinks.Target.OpenPage(HomeLinks.Page.CHAT)))
             )
             Spacer(GlanceModifier.width(8.dp))
