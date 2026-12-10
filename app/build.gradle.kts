@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // ---------------------------------------------------------------------------------------------------- version.json
 // version.json has the stable release at the top level and, for testers, a beta in "beta" (version_code, version_name
 // like 2.0.4-beta.1, changelog). Every release, beta or stable, takes the next version_code: the biggest one in the
@@ -186,9 +188,9 @@ android {
     // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz)
     sourceSets.getByName("main").assets.directories.add("src/abi/$targetAbi/assets")
     // a beta release is "AntiGem Beta" on the home screen (src/beta/res); debug builds stay "AntiGem Dev"
-    if (isBetaBuild) sourceSets.getByName("release").res.srcDir("src/beta/res")
+    if (isBetaBuild) sourceSets.getByName("release").res.directories.add("src/beta/res")
 
-    val localProps = java.util.Properties().apply {
+    val localProps = Properties().apply {
         val f = rootProject.file("local.properties")
         if (f.exists()) f.inputStream().use { load(it) }
     }
