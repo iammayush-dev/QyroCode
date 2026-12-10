@@ -77,6 +77,50 @@ object CustomSlashCommands {
             """.trimIndent()
         ),
         CustomSlashCommand(
+            name = "review",
+            description = "Comprehensive code review for bugs, security, and performance",
+            expansion = """
+                Perform a thorough code review of the target files, diff, or module: ${'$'}ARGUMENTS
+                If no target was specified, inspect `git status` and `git diff` (or the currently open file) first.
+
+                Review checklist:
+                1. **Correctness & Edge Cases**: null/empty handling, off-by-one errors, race conditions, error propagation, and resource cleanup.
+                2. **Security**: injection risks, hardcoded secrets, unsafe deserialization, path traversal, and permission/auth checks.
+                3. **Performance & Memory**: unnecessary allocations, N+1 queries, blocking calls on UI/main threads, and unbounded caches.
+                4. **Maintainability**: duplicated logic, unclear ownership, and missing tests.
+
+                Report findings grouped by severity (Critical / Warning / Suggestion) with exact file paths, line numbers, and concrete fixes.
+            """.trimIndent()
+        ),
+        CustomSlashCommand(
+            name = "test-fix",
+            description = "Run tests/linters, diagnose failures, and apply minimal fixes",
+            expansion = """
+                Run the project's relevant tests and linters, diagnose any failures, and apply minimal, root-cause fixes: ${'$'}ARGUMENTS
+
+                Workflow:
+                1. Detect the project's test/lint runner (e.g. `./gradlew test`, `pnpm test`, `npm test`, `pytest`, `go test ./...`, `cargo test`).
+                2. Run the targeted test suite or linter and capture the exact failing output.
+                3. Inspect the failing code and tests to identify the root cause (do not weaken assertions or skip tests).
+                4. Apply the minimal fix, then re-run the same tests/linters to verify all cases pass.
+                5. Summarize what failed, what you changed, and the final test output.
+            """.trimIndent()
+        ),
+        CustomSlashCommand(
+            name = "miniapp",
+            description = "Scaffold a single-file interactive HTML/JS mini-app or preview",
+            expansion = """
+                Scaffold a self-contained, single-file interactive HTML/CSS/JS mini-app that runs directly in chat: ${'$'}ARGUMENTS
+                If no idea was specified, ask what kind of mini-app or interactive tool the user wants.
+
+                Requirements:
+                - Output a single ```html_app block with inline `<style>` and `<script>` (no external build step required).
+                - Mobile-first responsive layout (~360–420px card + fullscreen support), touch-friendly controls (>= 40px tap targets), and clean dark/light contrast.
+                - Complete, working implementation with no placeholders or TODOs; persist state in `localStorage` where useful.
+                - Avoid `alert()`, `confirm()`, `prompt()`, and `window.open()`—render all dialogs and feedback inline.
+            """.trimIndent()
+        ),
+        CustomSlashCommand(
             name = "browser_mcp",
             description = "Do a task in AntiGem's built-in browser with the Browser Automation MCP",
             expansion = """
