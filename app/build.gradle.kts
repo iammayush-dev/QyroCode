@@ -502,13 +502,11 @@ val compressAgyIdeBridge = tasks.register<Exec>("compressAgyIdeBridge") {
 // bundle it; the x86_64 one keeps the asset.
 val bundleBridgeJniLib = tasks.register<Copy>("bundleBridgeJniLib") {
   dependsOn(buildAgyIdeBridge)
-  onlyIf { !isX86 }
+  // evaluated while the task is configured, not in a lambda (the configuration cache cannot store script references)
+  enabled = !isX86
   from(agyIdeBridgeRaw)
   into(layout.projectDirectory.dir("src/main/jniLibs/arm64-v8a"))
   rename { "libagy_ide_bridge.so" }
-  doFirst {
-    delete(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libagy_ide_bridge.so"))
-  }
 }
 
 // The Network Interceptor engine built from ../netcap for the builds that pack it (bundlesNetcap: debug ones by
