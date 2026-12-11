@@ -67,7 +67,8 @@ const val DEV_UPI_ID = "40044450@upi"
 const val DEV_PAYEE_NAME = "QyroCode"
 const val DEV_NAME = "Ayush"
 const val DEV_HANDLE = "@iammayush-dev"
-const val DEV_ROLE = "Creator & Lead Developer of QyroCode"
+const val DEV_ROLE = "Lead Developer of QyroCode"
+const val DEV_BIO = "Hi, I'm Ayush — Welcome to QyroCode! I built this workspace from the ground up so you can run Antigravity, OpenCode, Claude, and Codex natively on Android. Thanks for being part of the journey."
 const val DEV_BIO_PLACEHOLDER = "Developer bio placeholder — customize your story and message here anytime."
 
 private const val DEV_WELCOME_PREFS = "dev_welcome_prefs"
@@ -202,11 +203,21 @@ private fun DeveloperProfileStep(onNext: () -> Unit, onSkip: () -> Unit) {
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Text(
-                text = DEV_BIO_PLACEHOLDER,
+                text = DEV_BIO,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(16.dp)
             )
+        }
+
+        // Social icon pills.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GitHubInstagramXLinkedInWikipediaPills()
+        }
+
+        // Highlight pills.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            HighlightPills()
         }
 
         Spacer(Modifier.height(4.dp))
@@ -349,5 +360,43 @@ private fun SupportStep(onDone: () -> Unit) {
         ) {
             Text("Done")
         }
+    }
+}
+
+/** Social icon pills: GitHub, Instagram, X, LinkedIn, Wikipedia. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GitHubInstagramXLinkedInWikipediaPills() {
+    val pills = listOf(
+        "GitHub",
+        "Instagram",
+        "X",
+        "LinkedIn",
+        "Wikipedia"
+    )
+    pills.forEach { label ->
+        FilterChip(
+            selected = false,
+            onClick = {},
+            label = { Text(label) }
+        )
+    }
+}
+
+/** Highlight pills: Multi-Agent IDE, On-Device Linux, Built in India. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HighlightPills() {
+    val pills = listOf(
+        "Multi-Agent IDE",
+        "On-Device Linux",
+        "Built in India"
+    )
+    pills.forEach { label ->
+        FilterChip(
+            selected = false,
+            onClick = {},
+            label = { Text(label) }
+        )
     }
 }

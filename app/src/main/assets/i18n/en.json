@@ -11487,8 +11487,6 @@
     "donate.ask.itsOkay": "🙂 It's okay",
     "donate.ask.notReally": "😕 Not really",
     "donate.ask.madeOurDay": "Aww, that made our day 🥹",
-    "donate.ask.pitch": "QyroCode runs on tea, late nights and help from some amazing contributors. Agents don't run on air… well, they run on electricity, and electricity runs on money.\n\nIf it saved you some time, buy the maintainer a momo 🥟",
-    "donate.ask.buyMomo": "🥟 Buy a momo",
     "donate.ask.maybeLater": "Maybe later",
     "donate.ask.brokeToo": "I'm broke too 😅",
     "donate.ask.legend": "You're a legend 🎉",
@@ -11505,7 +11503,7 @@
     "donate.page.heroTitle": "Keep QyroCode cooking",
     "donate.page.heroText": "No ads, no tracking. QyroCode is built by its maintainer with help from some kind contributors 💛. Donations go to the maintainer and keep the project alive.",
     "donate.page.whereToDonate": "Where to donate",
-    "donate.page.buyMeAMomo": "Buy Me a Momo",
+    
     "donate.page.moreWays": "More ways coming",
     "donate.page.moreWaysText": "New ways to donate will show up here",
     "donate.page.freeWays": "Free ways to help",
@@ -11528,10 +11526,8 @@
     "settings.language.sendGit": "Keep languages/{code}/<id>.json as it is: it is a file path",
     "onboarding.host.stepOfTotal": "Shown in capitals above each setup page, followed by the page's name",
     "onboarding.linuxSetup.noServerText": "Keep the request not to open a GitHub issue: 32-bit support will not be added",
-    "donate.ask.pitch": "A momo is a Nepali dumpling: the joke is that donations buy the maintainer momos (the donation site is buymemomo.com). Keep the light, joking tone",
-    "donate.ask.buyMomo": "Button that opens the donation page (buymemomo.com)",
+    
     "donate.ask.brokeToo": "Joking answer to the donation request: never asks again",
-    "donate.page.buyMeAMomo": "Name of the donation website (buymemomo.com): keep it as it is or write it the way people would recognise it",
-    "donate.page.shareText": "Text shared to a friend; keep the link"
+        "donate.page.shareText": "Text shared to a friend; keep the link"
   }
 }

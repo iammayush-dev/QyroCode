@@ -490,7 +490,6 @@ fun SettingsDialog(
             SettingsSection.MCP, SettingsSection.SKILLS_PLUGINS, SettingsSection.COMMANDS -> ai.antigem.domain.model.AgentKind.AGY in enabledAgents
             // Developer options and the pages in it only while they are on
             SettingsSection.DEVELOPER, SettingsSection.DIAGNOSTICS, SettingsSection.DEV_LOGS, SettingsSection.DEV_RUNTIME -> developerOn
-            SettingsSection.DONATE -> ai.antigem.ui.donate.Donate.enabled
             else -> true
         }
     }
@@ -1204,7 +1203,6 @@ fun SettingsDialog(
                         cardBorder = cardBorder,
                         onNavigate = { currentSection = it }
                     )
-                    SettingsSection.DONATE -> ai.antigem.ui.donate.DonatePage(cardBg = cardBg, cardBorder = cardBorder)
                 }
             }
         }
