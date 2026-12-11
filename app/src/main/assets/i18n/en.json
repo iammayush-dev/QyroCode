@@ -11479,6 +11479,8 @@
     "settings.dialog.thisSavesOnlyTheLinuxSide": "This saves only the Linux side: installed packages and your home folder (projects, agents' chats and settings, Teams). It doesn't save the app's own data: Notes (export them in Notes), Private Space (it has its own backup), app settings and on-device chats.",
     "settings.dialog.donate": "Donate",
     "settings.dialog.donateSubtitle": "Support QyroCode and the people behind it",
+    "settings.dialog.supportDeveloper": "Support the Developer (Buy Me a Coffee)",
+    "settings.dialog.supportDeveloperHint": "Meet the developer and support QyroCode",
     "donate.ask.quickQuestion": "Quick question 👀",
     "donate.ask.isItGood": "Is QyroCode being good to you?",
     "donate.ask.loveIt": "❤️ Love it",

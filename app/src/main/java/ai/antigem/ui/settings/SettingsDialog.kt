@@ -10184,8 +10184,8 @@ private fun AboutSubScreen(
             modifier = Modifier
                 .searchableSetting(
                     SettingsSection.ABOUT,
-                    "Support the Developer (Buy Me a Coffee)",
-                    hint = "Meet the developer and support QyroCode",
+                    L.settings.dialog.supportDeveloper,
+                    hint = L.settings.dialog.supportDeveloperHint,
                     keywords = "developer support donate buy me a coffee upi"
                 )
                 .fillMaxWidth()
@@ -10206,7 +10206,7 @@ private fun AboutSubScreen(
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Support the Developer (Buy Me a Coffee)",
+                    text = L.settings.dialog.supportDeveloper,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
