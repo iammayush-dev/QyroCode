@@ -105,7 +105,7 @@ private fun ChatsContent(preview: Boolean) {
         working > 0 && finished > 0 -> L.homescreen.chatsWidget.workingWorkingFinishedDone(working, finished)
         working > 0 -> "$working working"
         finished > 0 -> "$finished done"
-        else -> "AntiGem"
+        else -> "QyroCode"
     }
 
     Column(widgetRoot(GlanceModifier.fillMaxSize()).padding(horizontal = 10.dp, vertical = 10.dp)) {

@@ -2164,7 +2164,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var sharedConversationLoadJob: Job? = null
 
     /**
-     * A chat file another app opened or shared with AntiGem. It is imported only after the user agrees (a planted chat
+     * A chat file another app opened or shared with QyroCode. It is imported only after the user agrees (a planted chat
      * is a prompt injection waiting for "continue"), and replaces a chat with the same id only after a second yes.
      */
     fun loadSharedConversationFromUri(context: Context, uri: Uri, name: String? = null) {

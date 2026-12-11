@@ -53,8 +53,11 @@ enum class RootfsMirror(val label: String) {
 }
 
 sealed class BootstrapSource {
-    /** The full rootfs from [mirror]. `BootstrapSource.Auto` on its own is the companion: GitHub. */
-    open class Auto(val mirror: RootfsMirror = RootfsMirror.GITHUB) : BootstrapSource() {
+    /**
+     * The full rootfs from [mirror] first and the other mirrors after it, so `BootstrapSource.Auto` on its own means
+     * the companion: Hugging Face, with GitHub as the fallback.
+     */
+    open class Auto(val mirror: RootfsMirror = RootfsMirror.HUGGING_FACE) : BootstrapSource() {
         companion object Default : Auto()
     }
     object BaseMinimum : BootstrapSource()
@@ -87,8 +90,9 @@ object LocalEnvironmentManager {
         else "1fbf9c908375184a8c33c1ea6defbe9f74291488efee74f2760a08604a6f354b"
     /** The download size the installers show for "Full environment". */
     val ROOTFS_SIZE_LABEL: String = if (IS_X86_64) "~400 MB" else "~350 MB"
-    /** The mirrors that host this CPU's rootfs: the x86_64 one is only on GitHub. */
-    val ROOTFS_MIRRORS: List<RootfsMirror> = if (IS_X86_64) listOf(RootfsMirror.GITHUB) else RootfsMirror.values().toList()
+    /** The mirrors that host this CPU's rootfs, primary first: Hugging Face then GitHub, or only GitHub on x86_64. */
+    val ROOTFS_MIRRORS: List<RootfsMirror> =
+        if (IS_X86_64) listOf(RootfsMirror.GITHUB) else listOf(RootfsMirror.HUGGING_FACE, RootfsMirror.GITHUB)
     const val HUGGINGFACE_ROOTFS_URL = "https://huggingface.co/datasets/santoshkurmi/rootfs-v2/resolve/main/bootrapz_2026-11-19.zip"
     // pages where the user can download the same zip by hand (then install it with "From a ZIP file")
     const val GITHUB_ROOTFS_PAGE = ai.antigem.data.config.QyroEndpoints.ROOTFS_PAGE
@@ -243,9 +247,15 @@ object LocalEnvironmentManager {
             val etc = File(getPrefixDir(context), "etc")
             if (!File(getBinDir(context), "zsh").exists() || !etc.isDirectory) return
             val zshenv = File(etc, "zshenv")
-            val marker = "# AntiGem: combining characters"
+            val marker = "# QyroCode: combining characters"
+            // the block written before the rebrand is the same: rename its marker instead of adding a second block
+            val legacyMarker = "# AntiGem: combining characters"
             val existing = if (zshenv.exists()) zshenv.readText() else ""
             if (existing.contains(marker)) return
+            if (existing.contains(legacyMarker)) {
+                zshenv.writeText(existing.replace(legacyMarker, marker))
+                return
+            }
             val block = "$marker (marks like the Bangla hasanta drawn on their letter, not as <09cd>)\n" +
                 "setopt COMBINING_CHARS\n"
             zshenv.writeText(if (existing.isBlank()) block else existing.trimEnd('\n') + "\n\n" + block)
@@ -276,7 +286,7 @@ object LocalEnvironmentManager {
             } ?: ""
             val script = """
                 |#!$prefix/bin/bash
-                |# Claude Code launcher written by AntiGem on every start (edits are overwritten).
+                |# Claude Code launcher written by QyroCode on every start (edits are overwritten).
                 |# The official Claude binary needs glibc: start the newest installed version through the bundled loader.
                 |# Claude's updater only changes ~/.local/share/claude/versions and ~/.local/bin/claude, never this file.
                 |VERSIONS_DIR="$home/.local/share/claude/versions"
@@ -300,11 +310,11 @@ object LocalEnvironmentManager {
                 |    done
                 |fi
                 |if [ -z "${'$'}TARGET" ]; then
-                |    echo "Claude Code is not installed. Install it in AntiGem: Settings > Claude Code > Account & CLI." >&2
+                |    echo "Claude Code is not installed. Install it in QyroCode: Settings > Claude Code > Account & CLI." >&2
                 |    exit 127
                 |fi
                 |if [ ! -x "${'$'}LOADER" ]; then
-                |    echo "The glibc runtime is missing (${'$'}LOADER). Reopen AntiGem to restore it." >&2
+                |    echo "The glibc runtime is missing (${'$'}LOADER). Reopen QyroCode to restore it." >&2
                 |    exit 127
                 |fi
                 |# termux-exec is a bionic library: it must not be preloaded into the glibc process
@@ -346,7 +356,9 @@ object LocalEnvironmentManager {
     /** The app's OpenCode launcher: `$PREFIX/bin/opencode` (only while the in-app install exists, see [ensureOpenCodeWrapper]). */
     fun getOpenCodeWrapperFile(context: Context): File = File(getBinDir(context), "opencode")
 
-    private const val OPENCODE_WRAPPER_MARKER = "# OpenCode launcher written by AntiGem"
+    private const val OPENCODE_WRAPPER_MARKER = "# OpenCode launcher written by QyroCode"
+    /** The marker of the same launcher written before the rebrand: still the app's, so it is replaced, not kept. */
+    private const val OPENCODE_WRAPPER_LEGACY_MARKER = "# OpenCode launcher written by AntiGem"
 
     /**
      * Writes the OpenCode launcher, so `opencode` works in the terminal. The app installs OpenCode's official glibc build
@@ -368,7 +380,7 @@ object LocalEnvironmentManager {
             val wrapper = getOpenCodeWrapperFile(context)
             // a small regular file with our marker; exists() follows links, so a dangling link counts as free
             val ours = !isSymlink(wrapper) && wrapper.isFile && wrapper.length() < 8192 &&
-                wrapper.readText().contains(OPENCODE_WRAPPER_MARKER)
+                wrapper.readText().let { it.contains(OPENCODE_WRAPPER_MARKER) || it.contains(OPENCODE_WRAPPER_LEGACY_MARKER) }
             if (!target.isFile) {
                 if (ours) wrapper.delete()
                 return
@@ -386,11 +398,11 @@ object LocalEnvironmentManager {
                 |GLIBC_LIB="$prefix/glibc/lib"
                 |LOADER="${'$'}GLIBC_LIB/$GLIBC_LOADER"
                 |if [ ! -f "${'$'}TARGET" ]; then
-                |    echo "OpenCode is not installed. Install it in AntiGem: Settings > OpenCode." >&2
+                |    echo "OpenCode is not installed. Install it in QyroCode: Settings > OpenCode." >&2
                 |    exit 127
                 |fi
                 |if [ ! -x "${'$'}LOADER" ]; then
-                |    echo "The glibc runtime is missing (${'$'}LOADER). Reopen AntiGem to restore it." >&2
+                |    echo "The glibc runtime is missing (${'$'}LOADER). Reopen QyroCode to restore it." >&2
                 |    exit 127
                 |fi
                 |# termux-exec is a bionic library: it must not be preloaded into the glibc process
@@ -437,9 +449,9 @@ object LocalEnvironmentManager {
     }
 
     const val PREF_TERMUX_API_PROVIDER = "termux_api_provider"
-    /** The termux-* commands are handled by AntiGem itself (the default). */
+    /** The termux-* commands are handled by QyroCode itself (the default). */
     const val TERMUX_API_PROVIDER_BUILTIN = "builtin"
-    /** The termux-* commands all go to AntiGem's Termux:API app ([termuxApiAppPackage]). */
+    /** The termux-* commands all go to QyroCode's Termux:API app ([termuxApiAppPackage]). */
     const val TERMUX_API_PROVIDER_EXTERNAL = "external"
     private const val PREF_TERMUX_API_PACKAGE_INSTALLED = "termux_api_package_auto_installed"
     private const val PREF_RIPGREP_PACKAGE_INSTALLED = "ripgrep_package_auto_installed"
@@ -464,7 +476,7 @@ object LocalEnvironmentManager {
         }
     }
 
-    /** AntiGem's Termux:API companion app: this app's package name + ".api", sharing its UID (sharedUserId). */
+    /** QyroCode's Termux:API companion app: this app's package name + ".api", sharing its UID (sharedUserId). */
     fun termuxApiAppPackage(context: Context): String = "${context.packageName}.api"
 
     fun isTermuxApiAppInstalled(context: Context): Boolean = try {
@@ -478,7 +490,7 @@ object LocalEnvironmentManager {
     fun isTermuxApiPackageInstalled(context: Context): Boolean =
         File(getPrefixDir(context), "var/lib/dpkg/info/termux-api.list").isFile
 
-    /** The package's real binary was overwritten by older AntiGem versions, which wrote their dispatcher through its symlink. */
+    /** The package's real binary was overwritten by older QyroCode versions, which wrote their dispatcher through its symlink. */
     private fun isTermuxApiPackageDamaged(context: Context): Boolean {
         val broadcast = File(getPrefixDir(context), "libexec/termux-api-broadcast")
         return broadcast.isFile && try {
@@ -487,7 +499,7 @@ object LocalEnvironmentManager {
     }
 
     /**
-     * Writes AntiGem's dispatcher at libexec/termux-api, which every termux-* command runs. The termux-api package's
+     * Writes QyroCode's dispatcher at libexec/termux-api, which every termux-* command runs. The termux-api package's
      * own one there (a symlink to termux-api-broadcast, which sends to the companion app) is moved to
      * termux-api.distrib with dpkg-divert, so neither overwrites the other: package updates go to .distrib, and
      * nothing is ever written through the symlink. The script holds the mode and whether the app is installed, so it
@@ -516,7 +528,7 @@ object LocalEnvironmentManager {
     /**
      * The packages every built-in environment gets: termux-api (the termux-* commands) and ripgrep (`rg`, which the
      * agents search code with). Each one is installed when it is missing, once: a user who removes it later keeps it
-     * removed. termux-api is also repaired when older AntiGem versions damaged it. All missing ones go in one apt run,
+     * removed. termux-api is also repaired when older QyroCode versions damaged it. All missing ones go in one apt run,
      * in the background; it needs the network (without it, tried again at the next start). When nothing is missing
      * this is only a file check per package.
      */
@@ -558,7 +570,7 @@ object LocalEnvironmentManager {
 
     /**
      * The dispatcher (see [ensureTermuxApiDispatcher]): every call goes to the one handler of the chosen mode.
-     * [external]: AntiGem's Termux:API app ([appInstalled]: whether it is installed now); else AntiGem's receiver.
+     * [external]: QyroCode's Termux:API app ([appInstalled]: whether it is installed now); else QyroCode's receiver.
      */
     internal fun termuxApiDispatcherScript(pkg: String, external: Boolean, appInstalled: Boolean): String {
         val prefix = "/data/data/$pkg/files/usr"
@@ -567,28 +579,28 @@ object LocalEnvironmentManager {
         val settings = "Settings → Termux Support → Termux:API"
         val header = """
             |#!$prefix/bin/bash
-            |# Written by AntiGem (edits are overwritten). The termux-* commands (termux-api package) run this with an API
-            |# method. $settings chooses who handles them: AntiGem itself (built-in) or AntiGem's Termux:API app.
+            |# Written by QyroCode (edits are overwritten). The termux-* commands (termux-api package) run this with an API
+            |# method. $settings chooses who handles them: QyroCode itself (built-in) or QyroCode's Termux:API app.
             |""".trimMargin()
         if (external) {
             val route = if (appInstalled) """
-                |# Mode: AntiGem's Termux:API app ($apiApp). Every call goes to it, through the termux-api package's own
+                |# Mode: QyroCode's Termux:API app ($apiApp). Every call goes to it, through the termux-api package's own
                 |# binary (termux-api.distrib: moved there with dpkg-divert, so it and this file never overwrite each other).
                 |exec '$prefix/libexec/termux-api.distrib' "${'$'}@"
                 |""" else """
-                |# Mode: AntiGem's Termux:API app, which isn't installed (the app checks when it writes this file).
-                |echo "termux-api: AntiGem's Termux:API app ($apiApp) isn't installed. Install it, or choose Built-in in $settings." >&2
+                |# Mode: QyroCode's Termux:API app, which isn't installed (the app checks when it writes this file).
+                |echo "termux-api: QyroCode's Termux:API app ($apiApp) isn't installed. Install it, or choose Built-in in $settings." >&2
                 |exit 1
                 |"""
             return header + "\n" + route.trimMargin() + "\n"
         }
         val body = """
-            |# Mode: built-in. Only the methods AntiGem's receiver handles (TermuxApiReceiver.BUILT_IN_METHODS).
+            |# Mode: built-in. Only the methods QyroCode's receiver handles (TermuxApiReceiver.BUILT_IN_METHODS).
             |METHOD="${'$'}1"
             |case "${'$'}METHOD" in
             |    $builtin) ;;
             |    *)
-            |        echo "termux-api: ${'$'}METHOD isn't built into AntiGem. Install AntiGem's Termux:API app and choose it in $settings." >&2
+            |        echo "termux-api: ${'$'}METHOD isn't built into QyroCode. Install QyroCode's Termux:API app and choose it in $settings." >&2
             |        exit 1
             |        ;;
             |esac
@@ -840,6 +852,99 @@ object LocalEnvironmentManager {
         return urls
     }
 
+    /**
+     * Downloads [mirror]'s full rootfs into [tempZipFile] and checks it against the pinned SHA-256. Null when the file
+     * is ready; otherwise the error to show after the other mirrors were tried too. Storage failures are thrown.
+     */
+    private fun downloadRootfsFromMirror(appContext: Context, mirror: RootfsMirror, tempZipFile: File): String? {
+        val targetUrl = rootfsUrl(mirror)
+        val targetAsset = "$HARDCODED_ROOTFS_ASSET · ${mirror.label}"
+        val targetSizeBytes = HARDCODED_ROOTFS_SIZE_BYTES
+        val titlePrefix = "QyroCode Rootfs (${mirror.label})"
+
+        _installerState.value = LocalInstallerState.Downloading(
+            bytesDownloaded = 0L,
+            totalBytes = targetSizeBytes,
+            progressFraction = 0.02f,
+            speedText = L.local.environmentManager.connecting,
+            currentPackageName = targetAsset
+        )
+        updateInstallNotification(appContext, L.local.environmentManager.downloadingTitleprefix(titlePrefix), L.local.environmentManager.connecting, -1)
+
+        try {
+            val request = Request.Builder()
+                .url(targetUrl)
+                .header("User-Agent", "GeminiApp-LocalTerminal/${Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64"}")
+                .build()
+
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    tempZipFile.delete()
+                    return L.local.environmentManager.downloadFailedHttpCodeFromRelease(response.code)
+                }
+
+                val body = response.body ?: run {
+                    tempZipFile.delete()
+                    return L.local.environmentManager.downloadFailedEmptyResponseBody
+                }
+
+                val contentLength = body.contentLength()
+                val expectedTotal = if (contentLength > 0) contentLength else targetSizeBytes
+                var bytesReadTotal = 0L
+                val startTime = System.currentTimeMillis()
+
+                val buffer = ByteArray(64 * 1024)
+                val sha256 = java.security.MessageDigest.getInstance("SHA-256")
+                FileOutputStream(tempZipFile).use { outStream ->
+                    body.byteStream().use { inStream ->
+                        var read: Int
+                        var lastUpdate = System.currentTimeMillis()
+                        while (inStream.read(buffer).also { read = it } != -1) {
+                            outStream.write(buffer, 0, read)
+                            sha256.update(buffer, 0, read)
+                            bytesReadTotal += read
+
+                            val now = System.currentTimeMillis()
+                            if (now - lastUpdate > 120) {
+                                val elapsedSec = (now - startTime) / 1000.0
+                                val speed = if (elapsedSec > 0) bytesReadTotal / elapsedSec else 0.0
+                                val speedFormatted = "${formatFileSize(speed.toLong())}/s"
+                                val fraction = (bytesReadTotal.toFloat() / expectedTotal.toFloat()).coerceIn(0.05f, 0.95f)
+
+                                _installerState.value = LocalInstallerState.Downloading(
+                                    bytesDownloaded = bytesReadTotal,
+                                    totalBytes = expectedTotal,
+                                    progressFraction = fraction,
+                                    speedText = speedFormatted,
+                                    currentPackageName = targetAsset
+                                )
+                                val pct = (fraction * 100).toInt()
+                                updateInstallNotification(appContext, L.local.environmentManager.downloadingTitlePct(titlePrefix, pct), "$speedFormatted • $targetAsset", pct)
+                                lastUpdate = now
+                            }
+                        }
+                    }
+                }
+
+                val downloadedSize = tempZipFile.length()
+                val gotSha = sha256.digest().joinToString("") { "%02x".format(it) }
+                if (!gotSha.equals(HARDCODED_ROOTFS_SHA256, ignoreCase = true)) {
+                    Log.w(TAG, "Rootfs sha256 mismatch from $targetUrl: $gotSha ($downloadedSize bytes)")
+                    tempZipFile.delete()
+                    return L.local.environmentManager.theDownloadedEnvironmentIsNotThe
+                }
+                if (downloadedSize >= MIN_BOOTSTRAP_SIZE_BYTES && validateArchiveIntegrity(tempZipFile)) return null
+                tempZipFile.delete()
+                return L.local.environmentManager.downloadedRootfsArchiveWasIncompleteOr
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Download attempt failed from $targetUrl: ${e.message}")
+            if (tempZipFile.exists()) tempZipFile.delete()
+            if (StorageSpace.isOutOfSpace(e)) throw e
+            return L.local.environmentManager.downloadFailedValue(e.message ?: L.local.environmentManager.networkError)
+        }
+    }
+
     suspend fun installLocalEnvironment(
         context: Context,
         authPreferences: AuthPreferences,
@@ -903,105 +1008,29 @@ object LocalEnvironmentManager {
 
             when (source) {
                 is BootstrapSource.Auto -> {
-                    val targetUrl = rootfsUrl(source.mirror)
-                    val targetAsset = "$HARDCODED_ROOTFS_ASSET · ${source.mirror.label}"
-                    val targetSizeBytes = HARDCODED_ROOTFS_SIZE_BYTES
-                    val titlePrefix = "AntiGem Rootfs (${source.mirror.label})"
-
-                    _installerState.value = LocalInstallerState.Downloading(
-                        bytesDownloaded = 0L,
-                        totalBytes = targetSizeBytes,
-                        progressFraction = 0.02f,
-                        speedText = L.local.environmentManager.connecting,
-                        currentPackageName = targetAsset
-                    )
-                    updateInstallNotification(appContext, L.local.environmentManager.downloadingTitleprefix(titlePrefix), L.local.environmentManager.connecting, -1)
-
-                    try {
-                        val request = Request.Builder()
-                            .url(targetUrl)
-                            .header("User-Agent", "GeminiApp-LocalTerminal/${Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64"}")
-                            .build()
-
-                        httpClient.newCall(request).execute().use { response ->
-                            if (!response.isSuccessful) {
-                                val errorMsg = L.local.environmentManager.downloadFailedHttpCodeFromRelease(response.code)
-                                updateInstallNotification(appContext, L.local.environmentManager.installationFailed, errorMsg, -2, ongoing = false, force = true)
-                                _installerState.value = LocalInstallerState.Error(errorMessage = errorMsg, canRetry = true)
-                                return@withContext false
-                            }
-
-                            val body = response.body
-                            if (body == null) {
-                                val errorMsg = L.local.environmentManager.downloadFailedEmptyResponseBody
-                                updateInstallNotification(appContext, L.local.environmentManager.installationFailed, errorMsg, -2, ongoing = false, force = true)
-                                _installerState.value = LocalInstallerState.Error(errorMessage = errorMsg, canRetry = true)
-                                return@withContext false
-                            }
-
-                            val contentLength = body.contentLength()
-                            val expectedTotal = if (contentLength > 0) contentLength else targetSizeBytes
-                            var bytesReadTotal = 0L
-                            val startTime = System.currentTimeMillis()
-
-                            val buffer = ByteArray(64 * 1024)
-                            val sha256 = java.security.MessageDigest.getInstance("SHA-256")
-                            FileOutputStream(tempZipFile).use { outStream ->
-                                body.byteStream().use { inStream ->
-                                    var read: Int
-                                    var lastUpdate = System.currentTimeMillis()
-                                    while (inStream.read(buffer).also { read = it } != -1) {
-                                        outStream.write(buffer, 0, read)
-                                        sha256.update(buffer, 0, read)
-                                        bytesReadTotal += read
-
-                                        val now = System.currentTimeMillis()
-                                        if (now - lastUpdate > 120) {
-                                            val elapsedSec = (now - startTime) / 1000.0
-                                            val speed = if (elapsedSec > 0) bytesReadTotal / elapsedSec else 0.0
-                                            val speedFormatted = "${formatFileSize(speed.toLong())}/s"
-                                            val fraction = (bytesReadTotal.toFloat() / expectedTotal.toFloat()).coerceIn(0.05f, 0.95f)
-
-                                            _installerState.value = LocalInstallerState.Downloading(
-                                                bytesDownloaded = bytesReadTotal,
-                                                totalBytes = expectedTotal,
-                                                progressFraction = fraction,
-                                                speedText = speedFormatted,
-                                                currentPackageName = targetAsset
-                                            )
-                                            val pct = (fraction * 100).toInt()
-                                            updateInstallNotification(appContext, L.local.environmentManager.downloadingTitlePct(titlePrefix, pct), "$speedFormatted • $targetAsset", pct)
-                                            lastUpdate = now
-                                        }
-                                    }
-                                }
-                            }
-
-                            finalDownloadedSize = tempZipFile.length()
-                            val gotSha = sha256.digest().joinToString("") { "%02x".format(it) }
-                            if (!gotSha.equals(HARDCODED_ROOTFS_SHA256, ignoreCase = true)) {
-                                Log.w(TAG, "Rootfs sha256 mismatch from $targetUrl: $gotSha (${finalDownloadedSize} bytes)")
-                                tempZipFile.delete()
-                                val errorMsg = L.local.environmentManager.theDownloadedEnvironmentIsNotThe
-                                updateInstallNotification(appContext, L.local.environmentManager.installationFailed, errorMsg, -2, ongoing = false, force = true)
-                                _installerState.value = LocalInstallerState.Error(errorMessage = errorMsg, canRetry = true)
-                                return@withContext false
-                            }
-                            if (finalDownloadedSize >= MIN_BOOTSTRAP_SIZE_BYTES && validateArchiveIntegrity(tempZipFile)) {
-                                downloadSucceeded = true
-                            } else {
-                                tempZipFile.delete()
-                                val errorMsg = L.local.environmentManager.downloadedRootfsArchiveWasIncompleteOr
-                                updateInstallNotification(appContext, L.local.environmentManager.installationFailed, errorMsg, -2, ongoing = false, force = true)
-                                _installerState.value = LocalInstallerState.Error(errorMessage = errorMsg, canRetry = true)
-                                return@withContext false
-                            }
+                    // the chosen mirror first, then the others (Hugging Face, then GitHub as fallback)
+                    val mirrors = if (source.mirror in ROOTFS_MIRRORS) listOf(source.mirror) + (ROOTFS_MIRRORS - source.mirror) else ROOTFS_MIRRORS
+                    var lastError: String? = null
+                    for ((index, mirror) in mirrors.withIndex()) {
+                        if (index > 0) {
+                            log("Mirror ${mirrors[index - 1].label} failed ($lastError): trying ${mirror.label}")
                         }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Download attempt failed from $targetUrl: ${e.message}")
-                        if (tempZipFile.exists()) tempZipFile.delete()
-                        val errorMsg = if (StorageSpace.isOutOfSpace(e)) StorageSpace.outOfSpaceMessage(ENV_LABEL)
-                            else L.local.environmentManager.downloadFailedValue(e.message ?: L.local.environmentManager.networkError)
+                        lastError = try {
+                            downloadRootfsFromMirror(appContext, mirror, tempZipFile)
+                        } catch (e: Exception) {
+                            if (StorageSpace.isOutOfSpace(e)) {
+                                return@withContext failInstall(appContext, StorageSpace.outOfSpaceMessage(ENV_LABEL))
+                            }
+                            L.local.environmentManager.downloadFailedValue(e.message ?: L.local.environmentManager.networkError)
+                        }
+                        if (lastError == null) {
+                            downloadSucceeded = true
+                            finalDownloadedSize = tempZipFile.length()
+                            break
+                        }
+                    }
+                    if (!downloadSucceeded) {
+                        val errorMsg = lastError ?: L.local.environmentManager.networkError
                         updateInstallNotification(appContext, L.local.environmentManager.installationFailed, errorMsg, -2, ongoing = false, force = true)
                         _installerState.value = LocalInstallerState.Error(errorMessage = errorMsg, canRetry = true)
                         return@withContext false
@@ -1188,7 +1217,7 @@ object LocalEnvironmentManager {
                                 }
                             }
                             finalDownloadedSize = tempZipFile.length()
-                            // AntiGem's own rootfs through this path gets the same pinned check as Auto
+                            // QyroCode's own rootfs through this path gets the same pinned check as Auto
                             if (customUrl == HARDCODED_ROOTFS_URL || customUrl == HUGGINGFACE_ROOTFS_URL) {
                                 val gotSha = sha256.digest().joinToString("") { "%02x".format(it) }
                                 if (!gotSha.equals(HARDCODED_ROOTFS_SHA256, ignoreCase = true)) {
@@ -1737,7 +1766,7 @@ object LocalEnvironmentManager {
             // Coming from the chroot: its bridge outlives the app, so it is stopped (and its terminals closed) first
             val wasChroot = authPreferences.isChrootModeSync()
             if (wasChroot) {
-                log("Stopping the Ubuntu chroot's bridge: the agents move to AntiGem's built-in environment…")
+                log("Stopping the Ubuntu chroot's bridge: the agents move to QyroCode's built-in environment…")
                 runCatching { LocalServerManager.stopServerCompletely() }
                 runCatching { ai.antigem.data.local.chroot.ChrootManager.stopBridge(appContext) }
                 runCatching { LocalTerminalManager.closeAll() }
@@ -2346,7 +2375,7 @@ object LocalEnvironmentManager {
         val bashrc = File(homeDir, ".bashrc")
         if (!bashrc.exists()) {
             bashrc.writeText(
-                """# AntiGem Local Linux Environment
+                """# QyroCode Local Linux Environment
 export PREFIX="${prefixDir.absolutePath}"
 export HOME="${homeDir.absolutePath}"
 export PATH="${homeDir.absolutePath}/.local/bin:${binDir.absolutePath}:${binDir.absolutePath}/applets:/system/bin:/system/xbin"

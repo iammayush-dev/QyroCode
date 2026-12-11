@@ -1364,7 +1364,7 @@ private fun MainSettingsMenu(
                     when {
                         ai.antigem.data.preferences.AuthPreferences.currentRemoteMode -> L.common.server
                         ai.antigem.data.local.chroot.ChrootManager.isActiveNow() -> L.common.ubuntuChroot
-                        else -> "AntiGem"
+                        else -> "QyroCode"
                     } + if (serverColor == QuotaGreen) "" else " · $serverValue", serverColor),
                 pcRow
             ),
@@ -1508,7 +1508,7 @@ private fun AntigravitySettingsMenu(
     )
 }
 
-/** Settings → Termux Support: the features that work with Termux companion apps (they share AntiGem's UID). */
+/** Settings → Termux Support: the features that work with Termux companion apps (they share QyroCode's UID). */
 @Composable
 private fun TermuxSupportMenu(
     cardBg: Color,
@@ -1691,8 +1691,8 @@ private fun rememberDeviceToolRows(onNavigate: (SettingsSection) -> Unit): Devic
 }
 
 /**
- * Settings → Termux Support → Termux:API: how termux-api commands are handled, by AntiGem's built-in
- * handlers or by the external Termux:API companion app (it shares AntiGem's UID).
+ * Settings → Termux Support → Termux:API: how termux-api commands are handled, by QyroCode's built-in
+ * handlers or by the external Termux:API companion app (it shares QyroCode's UID).
  */
 @Composable
 private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
@@ -1833,7 +1833,7 @@ private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
             command = cmd,
             onDismiss = {
                 activeCommandExecution = null
-                // a package just installed: its own libexec/termux-api is moved aside and AntiGem's put back
+                // a package just installed: its own libexec/termux-api is moved aside and QyroCode's put back
                 scope.launch(Dispatchers.IO) { env.ensureTermuxApiDispatcher(context) }
             }
         )
@@ -2889,7 +2889,7 @@ private fun AppearanceSubScreen(
                             ).padding(bottom = 8.dp)
                         )
 
-                        // Option 1: AntiTerm
+                        // Option 1: QyroTerm
                         val isAntiTerm = terminalLauncherStyle == ai.antigem.data.preferences.TerminalLauncherManager.STYLE_ANTITERM
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -2925,7 +2925,7 @@ private fun AppearanceSubScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     ai.antigem.ui.components.AppIconImage(
-                                        contentDescription = "AntiTerm",
+                                        contentDescription = "QyroTerm",
                                         modifier = Modifier.matchParentSize()
                                     )
                                 }
@@ -2934,7 +2934,7 @@ private fun AppearanceSubScreen(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "AntiTerm",
+                                        text = "QyroTerm",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -5728,7 +5728,7 @@ private fun TerminalSubScreen(
 }
 
 /**
- * "Delete all app data": a warning, the typed confirmation, a countdown, then Android wipes AntiGem's data (the app
+ * "Delete all app data": a warning, the typed confirmation, a countdown, then Android wipes QyroCode's data (the app
  * closes). [show] opens it; [onShown] resets the caller's flag.
  */
 @Composable
@@ -10110,7 +10110,7 @@ private fun AboutSubScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 ai.antigem.ui.components.AppIconImage(
-                    contentDescription = "AntiGem",
+                    contentDescription = "QyroCode",
                     modifier = Modifier
                         .size(64.dp)
                         .graphicsLayer { rotationZ = iconSpin.value }
@@ -10135,7 +10135,7 @@ private fun AboutSubScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "AntiGem",
+                    text = "QyroCode",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -10258,7 +10258,7 @@ private fun AboutSubScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
-                // which APK this is: normal (AntiGem-v….apk), chroot (-chroot.apk) or x86_64 (-x86_64.apk, has the chroot)
+                // which APK this is: normal (QyroCode-v….apk), chroot (-chroot.apk) or x86_64 (-x86_64.apk, has the chroot)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

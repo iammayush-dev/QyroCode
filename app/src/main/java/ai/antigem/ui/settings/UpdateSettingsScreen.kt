@@ -62,7 +62,7 @@ import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.SearchableSetting
 
 /**
- * Settings > Updates: beta updates ([BetaUpdates]) and how often AntiGem checks for a new version in the background
+ * Settings > Updates: beta updates ([BetaUpdates]) and how often QyroCode checks for a new version in the background
  * ([BackgroundUpdateCheck]). The check when the app opens is always on and not set here.
  */
 @OptIn(ExperimentalMaterial3Api::class)

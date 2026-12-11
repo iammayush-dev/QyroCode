@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Which agents the app runs. Antigravity is on and Claude Code off until the user picks on first launch; at least
- * one always stays on. The bridge is started with the matching flags (see [bridgeFlags]).
+ * Which agents the app runs. Every agent is on until the user picks on first launch; at least one always stays on.
+ * The bridge is started with the matching flags (see [bridgeFlags]).
  */
 class AgentPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -35,9 +35,12 @@ class AgentPreferences(context: Context) {
         private const val PREFS = "agent_prefs"
         private const val KEY_CHOSEN = "agents_chosen"
 
+        /** Every agent but the local one: the default choice, before the user picks on first launch. */
+        val DEFAULT_AGENTS: Set<AgentKind> = AgentKind.entries.filter { it != AgentKind.LOCAL }.toSet()
+
         private fun key(agent: AgentKind) = "enabled_" + agent.name.lowercase()
 
-        private fun default(agent: AgentKind) = agent == AgentKind.OPENCODE || agent == AgentKind.DSH
+        private fun default(agent: AgentKind) = agent in DEFAULT_AGENTS
 
         private fun read(prefs: android.content.SharedPreferences): Set<AgentKind> =
             AgentKind.entries.filter { prefs.getBoolean(key(it), default(it)) }.toSet().ifEmpty { setOf(AgentKind.OPENCODE) }

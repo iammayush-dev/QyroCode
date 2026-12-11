@@ -1100,7 +1100,7 @@ private fun BrowserMenuSheet(
             ) {
                 Column {
                     if (hasActivePage) {
-                        // an icon on the home screen that opens this page in AntiGem's browser
+                        // an icon on the home screen that opens this page in QyroCode's browser
                         val homeContext = androidx.compose.ui.platform.LocalContext.current
                         BrowserMenuRow(
                             icon = Icons.AutoMirrored.Rounded.AddToHomeScreen,

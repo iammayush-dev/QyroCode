@@ -30,7 +30,7 @@ import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.searchableSetting
 
 /**
- * Settings → Custom AntiGem Plugins → Repositories: GitHub repositories of plugin folders, their plugins with
+ * Settings → Custom QyroCode Plugins → Repositories: GitHub repositories of plugin folders, their plugins with
  * install/update status, and the guide for hosting one. [runOperation]'s result is shown as a notice.
  */
 @Composable

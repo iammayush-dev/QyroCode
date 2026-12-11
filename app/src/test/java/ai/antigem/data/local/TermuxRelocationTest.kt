@@ -7,16 +7,17 @@ import java.io.File
 import kotlin.random.Random
 
 /**
- * The byte scanner that rewrites com.termux in Termux files (binaries included): every match it reports must be one
- * the simple whole-array reference finds, across chunk boundaries, with the kept ".termuxam" suffix and the
- * paths-only mode used for the home folder.
+ * The byte scanner that rewrites com.termux (and the package names of earlier builds, such as ai.antigem, under a
+ * rootfs or backup) in Termux files (binaries included): every match it reports must be one the simple whole-array
+ * reference finds, across chunk boundaries, with the kept ".termuxam" suffix and the paths-only mode used for the
+ * home folder.
  */
 class TermuxRelocationTest {
 
     private val old = "com.termux".toByteArray()
 
     /** Reference: left to right, non-overlapping, same rules as TermuxRelocation, on the whole array at once. */
-    private fun reference(bytes: ByteArray, pathsOnly: Boolean): List<Long> {
+    private fun reference(bytes: ByteArray, pathsOnly: Boolean, legacy: List<ByteArray> = emptyList()): List<Long> {
         val keptList = listOf(".termuxam", ".x11.").map { it.toByteArray() }
         val out = ArrayList<Long>()
         var i = 0
@@ -28,20 +29,49 @@ class TermuxRelocationTest {
                 val inPath = !pathsOnly || (i > 0 && bytes[i - 1] == '/'.code.toByte())
                 if (!keptHere && inPath) out.add(i.toLong())
                 i += old.size
-            } else i++
+            } else {
+                val other = legacy.firstOrNull { pat -> pat.indices.all { i + it < bytes.size && bytes[i + it] == pat[it] } }
+                if (other != null) {
+                    if (legacyIsReference(bytes, i, other.size, if (i > 0) bytes[i - 1] else null, pathsOnly)) out.add(i.toLong())
+                    i += other.size
+                } else i++
+            }
         }
         return out
     }
 
-    private fun scan(bytes: ByteArray, pathsOnly: Boolean): List<Long> {
+    private val appClassPrefix = ".app.".toByteArray()
+
+    private fun isWordByte(b: Byte): Boolean {
+        val c = b.toInt()
+        return c in 'a'.code..'z'.code || c in 'A'.code..'Z'.code || c in '0'.code..'9'.code ||
+            b == '_'.code.toByte() || b == '.'.code.toByte()
+    }
+
+    /** The production rule: an earlier build's package as a path, a component class (".app.") or a standalone package name. */
+    private fun legacyIsReference(bytes: ByteArray, at: Int, size: Int, before: Byte?, pathsOnly: Boolean): Boolean {
+        val precededBySlash = before == '/'.code.toByte()
+        val precededByWord = before != null && isWordByte(before)
+        val next = at + size
+        val followedByWord = next < bytes.size && isWordByte(bytes[next])
+        if (precededBySlash && !followedByWord) return true
+        if (pathsOnly) return false
+        if (next + appClassPrefix.size <= bytes.size && appClassPrefix.indices.all { bytes[next + it] == appClassPrefix[it] }) return true
+        return !precededByWord && !followedByWord
+    }
+
+    private fun scan(bytes: ByteArray, pathsOnly: Boolean, legacy: List<ByteArray> = emptyList()): List<Long> {
         val f = File.createTempFile("reloc", ".bin")
         try {
             f.writeBytes(bytes)
-            return TermuxRelocation.findAll(f, old, pathsOnly)
+            return TermuxRelocation.findAll(f, old, pathsOnly, legacy)
         } finally {
             f.delete()
         }
     }
+
+    /** The packages of earlier builds a rootfs or backup made by them holds (see TermuxRelocation.LEGACY_PACKAGES). */
+    private val legacy = listOf("ai.antigem", "ai.qyrodev").map { it.toByteArray() }
 
     @Test
     fun simpleCases() {
@@ -67,6 +97,56 @@ class TermuxRelocationTest {
         assertEquals(reference(bytes, true), scan(bytes, true))
     }
 
+    /** A rootfs or backup made by an earlier build (ai.antigem, ai.qyrocod, ai.qyrodev) is rewritten for this one. */
+    @Test
+    fun earlierReleasePathsAreRewrittenToo() {
+        val text = "PREFIX=/data/user/0/ai.antigem/files/usr\n" +
+            "HOME=/data/data/ai.qyrocod/files/home\n" +
+            "debug=/data/data/ai.qyrodev/files/usr\n" +
+            "java ai.antigem.app.TermuxService\n" +
+            "api ai.antigem.api\n" +
+            "wake ai.antigem.service_wake_lock\n" +
+            "receiver ai.antigem.data.receiver.TermuxApiReceiver\n"
+        // the system folders: paths and the earlier app's component classes
+        assertEquals(
+            "PREFIX=/data/user/0/ai.qyrocod/files/usr\n" +
+                "HOME=/data/data/ai.qyrocod/files/home\n" +
+                "debug=/data/data/ai.qyrocod/files/usr\n" +
+                "java ai.qyrocod.app.TermuxService\n" +
+                "api ai.antigem.api\n" +
+                "wake ai.antigem.service_wake_lock\n" +
+                "receiver ai.antigem.data.receiver.TermuxApiReceiver\n",
+            String(TermuxRelocation.rewrite(text.toByteArray(), "ai.qyrocod", releasePaths = true))
+        )
+        // the home folder: only paths, so the user's own files stay as they are
+        assertEquals(
+            "PREFIX=/data/user/0/ai.qyrocod/files/usr\n" +
+                "HOME=/data/data/ai.qyrocod/files/home\n" +
+                "debug=/data/data/ai.qyrocod/files/usr\n" +
+                "java ai.antigem.app.TermuxService\n" +
+                "api ai.antigem.api\n" +
+                "wake ai.antigem.service_wake_lock\n" +
+                "receiver ai.antigem.data.receiver.TermuxApiReceiver\n",
+            String(TermuxRelocation.rewrite(text.toByteArray(), "ai.qyrocod", pathsOnly = true, releasePaths = true))
+        )
+        // without releasePaths (a fresh Termux install) only com.termux is rewritten
+        assertEquals(text, String(TermuxRelocation.rewrite(text.toByteArray(), "ai.qyrocod")))
+    }
+
+    /** The scanner finds the earlier builds' paths in the same pass as com.termux, across chunk boundaries. */
+    @Test
+    fun scannerFindsEarlierReleasePaths() {
+        val text = "a/data/data/ai.antigem/files b ai.antigem c /data/user/0/ai.qyrodev/files d " +
+            "ai.antigem.app.TermuxService e ai.antigem.api f ai.antigem/ai.antigem.data.receiver.TermuxApiReceiver"
+        val bytes = text.toByteArray()
+        assertEquals(reference(bytes, false, legacy), scan(bytes, false, legacy))
+        assertEquals(reference(bytes, true, legacy), scan(bytes, true, legacy))
+        // in paths-only mode only the ones right after a "/"
+        assertEquals(2, scan(bytes, true, legacy).size)
+        // the system folders also take the component class, the standalone package name and the package before a class
+        assertEquals(5, scan(bytes, false, legacy).size)
+    }
+
     @Test
     fun matchesAcrossChunkBoundariesAgreeWithReference() {
         val rnd = Random(42)
@@ -83,7 +163,7 @@ class TermuxRelocationTest {
                 if (at + p.size <= size) System.arraycopy(p, 0, bytes, at, p.size)
             }
             for (pathsOnly in listOf(false, true)) {
-                assertEquals("size $size pathsOnly $pathsOnly", reference(bytes, pathsOnly), scan(bytes, pathsOnly))
+                assertEquals("size $size pathsOnly $pathsOnly", reference(bytes, pathsOnly, legacy), scan(bytes, pathsOnly, legacy))
             }
         }
     }

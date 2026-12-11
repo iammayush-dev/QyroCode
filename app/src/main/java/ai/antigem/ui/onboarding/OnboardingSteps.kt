@@ -127,7 +127,7 @@ import kotlinx.coroutines.withContext
 // ------------------------------------------------------------------ welcome
 
 /**
- * The first page: what AntiGem is, the language button (top corner; opens [onOpenLanguage]), a suggestion to use the
+ * The first page: what QyroCode is, the language button (top corner; opens [onOpenLanguage]), a suggestion to use the
  * phone's own language when the community has translated the app into it, and a newer app version when there is one.
  */
 @Composable
@@ -476,7 +476,7 @@ internal fun LookStep(
             AnimatedVisibility(visible = terminalIcon, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
-                        TerminalLauncherManager.STYLE_ANTITERM to "AntiTerm",
+                        TerminalLauncherManager.STYLE_ANTITERM to "QyroTerm",
                         TerminalLauncherManager.STYLE_TERMUX to L.common.termux
                     ).forEach { (style, name) ->
                         val on = terminalStyle == style

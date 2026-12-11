@@ -18,9 +18,16 @@ import java.io.InputStream
 import java.io.OutputStream
 import ai.antigem.i18n.L
 
-/** PATH for SSH sessions; also finds the tools of QyroCode or Termux when the host is an Android phone. */
-const val UNIVERSAL_SSH_PATH =
-    "export PATH=\"\$HOME/.local/bin:\$HOME/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/data/data/ai.qyrocod/files/usr/bin:/data/data/ai.antigem/files/usr/bin:/data/data/com.termux/files/usr/bin:\$PATH\"; "
+/**
+ * PATH for SSH sessions; also finds the tools of QyroCode or Termux when the host is an Android phone. This build's
+ * own data folder comes from its package name ([ai.antigem.BuildConfig.APPLICATION_ID]), so the release and debug
+ * builds each find their own tools instead of a hardcoded package.
+ */
+fun universalSshPath(): String {
+    val pkg = ai.antigem.BuildConfig.APPLICATION_ID
+    return "export PATH=\"\$HOME/.local/bin:\$HOME/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:" +
+        "/data/data/$pkg/files/usr/bin:/data/user/0/$pkg/files/usr/bin:/data/data/com.termux/files/usr/bin:\$PATH\"; "
+}
 
 /**
  * `ls`'s colors in the terminal: its own defaults, except that folders writable by everyone (777, e.g. made over adb)
@@ -868,7 +875,7 @@ class LocalPtySession(
             jschSession = session
             Log.d(TAG, "[$id] SSH transport connected successfully")
 
-            val tmuxCmd = UNIVERSAL_SSH_PATH +
+            val tmuxCmd = universalSshPath() +
                     "stty -echo 2>/dev/null; " +
                     "if command -v tmux >/dev/null 2>&1; then " +
                     "tmux start-server 2>/dev/null; " +
@@ -1406,7 +1413,7 @@ object LocalTerminalManager {
             val session = ai.antigem.data.ssh.SshSessionFactory.open(host, port, user, pass, connectTimeoutMs = 4000)
 
             try {
-                val probeCmd = UNIVERSAL_SSH_PATH +
+                val probeCmd = universalSshPath() +
                         "tmux set-option -g base-index 1 2>/dev/null; " +
                         "tmux set-option -g renumber-windows off 2>/dev/null; " +
                         "tmux set-option -g allow-rename on 2>/dev/null; " +
@@ -1472,7 +1479,7 @@ object LocalTerminalManager {
                     workingDir.startsWith("~/") -> "-c \"\$HOME\"${q(workingDir.substring(1))} "
                     else -> "-c ${q(workingDir)} "
                 }
-                val cmd = UNIVERSAL_SSH_PATH +
+                val cmd = universalSshPath() +
                         "tmux set-option -g base-index 1 2>/dev/null; " +
                         "tmux set-option -g renumber-windows off 2>/dev/null; " +
                         "tmux set-option -g allow-rename on 2>/dev/null; " +
@@ -1692,7 +1699,7 @@ object LocalTerminalManager {
                         val channel = session.openChannel("exec") as ChannelExec
                         val targetCmd = if (!paneId.isNullOrBlank()) "tmux kill-pane -t $paneId 2>/dev/null; " else ""
                         val winCmd = if (winIdx != null) "tmux kill-window -t $TMUX_SESSION_NAME:$winIdx 2>/dev/null; " else ""
-                        val cmd = UNIVERSAL_SSH_PATH + targetCmd + winCmd
+                        val cmd = universalSshPath() + targetCmd + winCmd
                         Log.d(TAG, "[Manager] Executing remote kill: $cmd")
                         channel.setCommand(cmd)
                         val input = channel.inputStream
@@ -1730,7 +1737,7 @@ object LocalTerminalManager {
                         val channel = session.openChannel("exec") as ChannelExec
                         val clientKills =
                             windowIndices.joinToString("; ") { "tmux kill-session -t ${TMUX_SESSION_NAME}_$it 2>/dev/null" }
-                        val cmd = UNIVERSAL_SSH_PATH + clientKills
+                        val cmd = universalSshPath() + clientKills
                         Log.d(TAG, "[Manager] Disconnecting client attachments: $cmd")
                         channel.setCommand(cmd)
                         val input = channel.inputStream

@@ -26,10 +26,12 @@ object TermuxRelocation {
     const val TERMUX_PACKAGE = "com.termux"
 
     /**
-     * The release app's package name. A rootfs or backup made by it holds /data/data/ai.qyrocod paths instead of
-     * com.termux ones; a debug install (ai.qyrodev) rewrites those paths too ([relocateTree] with releasePaths).
+     * Package names of earlier builds whose paths a rootfs or backup can hold: the upstream QyroCode release
+     * (`ai.antigem`), this fork's release (`ai.qyrocod`) and its debug build (`ai.qyrodev`). All have the length of
+     * [TERMUX_PACKAGE], so every occurrence can be rewritten byte for byte. The current package is never rewritten
+     * ([relocateTree] with releasePaths).
      */
-    private const val RELEASE_PACKAGE = "ai.qyrocod"
+    private val LEGACY_PACKAGES = listOf("ai.antigem", "ai.qyrocod", "ai.qyrodev")
 
     /** Zip-based files keep CRCs and dex files a checksum: rewriting bytes in them would corrupt them, so they are skipped. */
     private val SKIPPED_EXTENSIONS = setOf("apk", "jar", "zip", "aar", "whl", "dex", "jmod")
@@ -37,7 +39,7 @@ object TermuxRelocation {
     /**
      * "com.termux" followed by one of these stays: names inside Java code (in skipped zip files) that keep their Java
      * package. termux-am's `am` script starts com.termux.termuxam.Am from am.apk. termux-x11's scripts start
-     * com.termux.x11.Loader from loader.apk and send its app actions (com.termux.x11.CHANGE_PREFERENCE): AntiGem's
+     * com.termux.x11.Loader from loader.apk and send its app actions (com.termux.x11.CHANGE_PREFERENCE): QyroCode's
      * Termux:X11 (ai.antigem.x11) keeps those Java names. "com.termux.x11" as the app's package name (followed by
      * anything else) is still rewritten.
      */
@@ -47,6 +49,8 @@ object TermuxRelocation {
     /** The bridge's relocate-debs marker (Capability in agy_ide_bridge/pkg/relocate): the hook runs it only when found. */
     private const val FAST_RELOCATOR_MARKER = "antigem-relocate-debs/1"
     private const val SLASH = '/'.code.toByte()
+    /** The app component classes of a later build are `<package>.app.*` (see the debug aliases), the only namespace a rootfs may hold. */
+    private val APP_CLASS_PREFIX = ".app.".toByteArray(Charsets.US_ASCII)
 
     data class Stats(var files: Int = 0, var patchedFiles: Int = 0, var links: Int = 0)
 
@@ -63,9 +67,9 @@ object TermuxRelocation {
     /**
      * Rewrites every file and symlink under [root]. With [pathsOnly], only a "com.termux" right after a "/" is rewritten
      * (/data/data/com.termux/…, /data/user/0/com.termux/…), for folders of the user's own files.
-     * With [releasePaths], when [newPackage] isn't the release one, an "ai.antigem" right after a "/" is rewritten too, in
-     * the same pass (a rootfs or backup made by the release app, installed in debug). Only paths: Java names
-     * (ai.antigem.app.TermuxService, ...) stay.
+     * With [releasePaths], the package names of earlier builds ([LEGACY_PACKAGES]) are rewritten too, in the same
+     * pass (a rootfs or backup made by one of them). In the system folders every occurrence changes, Java names
+     * included (ai.antigem.app.TermuxService, ...); in paths-only folders only those right after a "/".
      */
     fun relocateTree(
         root: File,
@@ -77,7 +81,7 @@ object TermuxRelocation {
         val old = TERMUX_PACKAGE.toByteArray(Charsets.US_ASCII)
         val new = newPackage.toByteArray(Charsets.US_ASCII)
         require(old.size == new.size) { "$newPackage must have the length of $TERMUX_PACKAGE" }
-        val release = if (releasePaths && newPackage != RELEASE_PACKAGE) RELEASE_PACKAGE.toByteArray(Charsets.US_ASCII) else null
+        val legacy = legacyPatterns(newPackage, releasePaths)
         val stats = Stats()
         if (!root.exists()) return stats
         val dirs = ArrayDeque<File>().apply { add(root) }
@@ -89,11 +93,11 @@ object TermuxRelocation {
             for (f in children) {
                 val mode = try { Os.lstat(f.absolutePath).st_mode } catch (_: Exception) { continue }
                 when {
-                    OsConstants.S_ISLNK(mode) -> if (relink(f, newPackage, pathsOnly, release != null)) stats.links++
+                    OsConstants.S_ISLNK(mode) -> if (relink(f, newPackage, pathsOnly, legacy)) stats.links++
                     OsConstants.S_ISDIR(mode) -> dirs.add(f)
                     OsConstants.S_ISREG(mode) -> {
                         stats.files++
-                        if (patchFile(f, mode, old, new, pathsOnly, release)) stats.patchedFiles++
+                        if (patchFile(f, mode, old, new, pathsOnly, legacy)) stats.patchedFiles++
                         if (stats.files % 500 == 0) onProgress?.invoke(stats.files)
                     }
                 }
@@ -102,10 +106,10 @@ object TermuxRelocation {
         return stats
     }
 
-    private fun relink(link: File, newPackage: String, pathsOnly: Boolean, releasePaths: Boolean): Boolean {
+    private fun relink(link: File, newPackage: String, pathsOnly: Boolean, legacy: List<ByteArray>): Boolean {
         val target = try { Os.readlink(link.absolutePath) } catch (_: Exception) { return false }
-        if (!target.contains(TERMUX_PACKAGE) && !(releasePaths && target.contains(RELEASE_PACKAGE))) return false
-        val newTarget = String(rewrite(target.toByteArray(Charsets.UTF_8), newPackage, pathsOnly, releasePaths), Charsets.UTF_8)
+        if (!target.contains(TERMUX_PACKAGE) && legacy.none { target.contains(String(it, Charsets.US_ASCII)) }) return false
+        val newTarget = String(rewrite(target.toByteArray(Charsets.UTF_8), newPackage, pathsOnly, legacy), Charsets.UTF_8)
         if (newTarget == target) return false
         return try {
             link.delete()
@@ -117,10 +121,10 @@ object TermuxRelocation {
         }
     }
 
-    private fun patchFile(file: File, mode: Int, old: ByteArray, new: ByteArray, pathsOnly: Boolean, release: ByteArray?): Boolean {
+    private fun patchFile(file: File, mode: Int, old: ByteArray, new: ByteArray, pathsOnly: Boolean, legacy: List<ByteArray>): Boolean {
         if (file.extension.lowercase() in SKIPPED_EXTENSIONS) return false
         return try {
-            val offsets = findAll(file, old, pathsOnly, release)
+            val offsets = findAll(file, old, pathsOnly, legacy)
             if (offsets.isEmpty()) return false
             val perms = mode and 0xFFF
             val ownerWritable = (perms and 0x80) != 0 // S_IWUSR
@@ -142,15 +146,22 @@ object TermuxRelocation {
         }
     }
 
+    /** The earlier builds' package names to rewrite for [newPackage]: none unless [releasePaths]. */
+    private fun legacyPatterns(newPackage: String, releasePaths: Boolean): List<ByteArray> =
+        if (!releasePaths) emptyList()
+        else LEGACY_PACKAGES.filter { it != newPackage }.map { it.toByteArray(Charsets.US_ASCII) }
+
     /**
      * [bytes] with every "com.termux" replaced by [newPackage], except those followed by a [KEPT_SUFFIXES] entry and,
-     * with [pathsOnly], those not right after a "/". With [releasePaths] (and [newPackage] not the release one), every
-     * "ai.antigem" right after a "/" too.
+     * with [pathsOnly], those not right after a "/". With [releasePaths], the earlier builds' package names too, where
+     * they are a path, a component class or a package name ([legacyIsReference]); their namespace and API actions stay.
      */
-    internal fun rewrite(bytes: ByteArray, newPackage: String, pathsOnly: Boolean = false, releasePaths: Boolean = false): ByteArray {
+    internal fun rewrite(bytes: ByteArray, newPackage: String, pathsOnly: Boolean = false, releasePaths: Boolean = false): ByteArray =
+        rewrite(bytes, newPackage, pathsOnly, legacyPatterns(newPackage, releasePaths))
+
+    private fun rewrite(bytes: ByteArray, newPackage: String, pathsOnly: Boolean, legacy: List<ByteArray>): ByteArray {
         val old = TERMUX_PACKAGE.toByteArray(Charsets.US_ASCII)
         val new = newPackage.toByteArray(Charsets.US_ASCII)
-        val release = if (releasePaths && newPackage != RELEASE_PACKAGE) RELEASE_PACKAGE.toByteArray(Charsets.US_ASCII) else null
         val out = bytes.copyOf()
         var i = 0
         while (i <= out.size - old.size) {
@@ -158,10 +169,15 @@ object TermuxRelocation {
                 val inPath = !pathsOnly || (i > 0 && out[i - 1] == SLASH)
                 if (inPath && !keptAt(out, i + old.size, out.size)) System.arraycopy(new, 0, out, i, new.size)
                 i += old.size
-            } else if (release != null && matchesAt(out, i, release)) {
-                if (i > 0 && out[i - 1] == SLASH) System.arraycopy(new, 0, out, i, new.size)
-                i += release.size
-            } else i++
+            } else {
+                val match = legacy.firstOrNull { matchesAt(out, i, it) }
+                if (match != null) {
+                    if (legacyIsReference(out, i, match.size, out.size, if (i > 0) out[i - 1] else null, pathsOnly)) {
+                        System.arraycopy(new, 0, out, i, new.size)
+                    }
+                    i += match.size
+                } else i++
+            }
         }
         return out
     }
@@ -171,21 +187,49 @@ object TermuxRelocation {
         return true
     }
 
+    /** A byte of an identifier or a dotted name, so the "ai.antigem" of "ai.antigem.api" is not a path. */
+    private fun isWordByte(b: Byte): Boolean {
+        val c = b.toInt()
+        return c in 'a'.code..'z'.code || c in 'A'.code..'Z'.code || c in '0'.code..'9'.code ||
+            b == '_'.code.toByte() || b == '.'.code.toByte()
+    }
+
+    /**
+     * Whether an earlier build's package name ([size] bytes at [at], in the first [limit] bytes of [bytes]) is a path,
+     * a component class or a package name that must become [newPackage], rather than part of this app's Kotlin namespace
+     * ("ai.antigem.data.receiver.TermuxApiReceiver", "ai.antigem.MainActivity") or an API action ("ai.antigem.api",
+     * "ai.antigem.service_wake_lock"). [before] is the byte before [bytes][0] (null at the start of the file).
+     */
+    private fun legacyIsReference(bytes: ByteArray, at: Int, size: Int, limit: Int, before: Byte?, pathsOnly: Boolean): Boolean {
+        val precededBySlash = before == SLASH
+        val precededByWord = before != null && isWordByte(before)
+        val next = at + size
+        val followedByWord = next < limit && isWordByte(bytes[next])
+        // a path: /data/data/ai.antigem/files, /data/user/0/ai.antigem (also the "ai.antigem/" before a component class)
+        if (precededBySlash && !followedByWord) return true
+        if (pathsOnly) return false
+        // a component class of the earlier app: ai.antigem.app.TermuxService
+        if (next + APP_CLASS_PREFIX.size <= limit && APP_CLASS_PREFIX.indices.all { bytes[next + it] == APP_CLASS_PREFIX[it] }) return true
+        // a package name on its own: "am force-stop ai.antigem", a package-list line, ...
+        return !precededByWord && !followedByWord
+    }
+
     /** Whether a [KEPT_SUFFIXES] entry starts at [at] (within the first [len] bytes of [buf]). */
     private fun keptAt(buf: ByteArray, at: Int, len: Int): Boolean =
         KEPT_SUFFIXES.any { s -> at + s.size <= len && matchesAt(buf, at, s) }
 
     /**
      * Offsets of every [pattern] in [file] that is to be rewritten (not followed by a [KEPT_SUFFIXES] entry), read in
-     * chunks; "com.termux" cannot overlap itself, so matches never do. [pathPattern] (as long as [pattern], and not
-     * overlapping it either: "ai.antigem"), when given, is found in the same pass, only right after a "/".
+     * chunks; "com.termux" cannot overlap itself, so matches never do. [legacyPatterns] (as long as [pattern], and not
+     * overlapping it either: "ai.antigem"), when given, are found in the same pass where they are a path, a component
+     * class or a package name ([legacyIsReference]).
      */
-    internal fun findAll(file: File, pattern: ByteArray, pathsOnly: Boolean = false, pathPattern: ByteArray? = null): List<Long> {
+    internal fun findAll(file: File, pattern: ByteArray, pathsOnly: Boolean = false, legacyPatterns: List<ByteArray> = emptyList()): List<Long> {
         val result = ArrayList<Long>()
         val n = pattern.size
         val first = pattern[0]
-        require(pathPattern == null || pathPattern.size == n) { "the patterns must have the same length" }
-        val pathFirst: Byte = pathPattern?.get(0) ?: 0
+        require(legacyPatterns.all { it.size == n }) { "the patterns must have the same length" }
+        val legacyFirst: Set<Byte> = legacyPatterns.map { it[0] }.toSet()
         val buf = ByteArray(CHUNK + n - 1 + LOOKAHEAD)
         RandomAccessFile(file, "r").use { raf ->
             var base = 0L // file offset of buf[0]
@@ -203,10 +247,14 @@ object TermuxRelocation {
                         val inPath = !pathsOnly || (if (i > 0) buf[i - 1] else before) == SLASH
                         if (inPath && !keptAt(buf, i + n, len)) result.add(base + i)
                         i += n
-                    } else if (pathPattern != null && buf[i] == pathFirst && matchesAt(buf, i, pathPattern)) {
-                        if ((if (i > 0) buf[i - 1] else before) == SLASH) result.add(base + i)
-                        i += n
-                    } else i++
+                    } else {
+                        val legacy = if (buf[i] in legacyFirst) legacyPatterns.firstOrNull { matchesAt(buf, i, it) } else null
+                        if (legacy != null) {
+                            val prev = if (i > 0) buf[i - 1] else before
+                            if (legacyIsReference(buf, i, n, len, prev, pathsOnly)) result.add(base + i)
+                            i += n
+                        } else i++
+                    }
                 }
                 if (eof) break
                 // the bytes not scanned yet (at most n-1+LOOKAHEAD) move to the start of the buffer
@@ -247,7 +295,7 @@ object TermuxRelocation {
             writeIfChanged(
                 File(prefixDir, "etc/apt/apt.conf.d/99antigem-relocate"),
                 """
-                |// Written by AntiGem (edits are overwritten). Termux packages are built for $TERMUX_PACKAGE: this hook
+                |// Written by QyroCode (edits are overwritten). Termux packages are built for $TERMUX_PACKAGE: this hook
                 |// rewrites each .deb for $pkg before dpkg installs it.
                 |DPkg::Pre-Install-Pkgs { "$relocator --apt"; };
                 |""".trimMargin(),
@@ -307,7 +355,7 @@ object TermuxRelocation {
 
     /**
      * The termux-api package's libexec/termux-api (a symlink to termux-api-broadcast) diverted to termux-api.distrib,
-     * so AntiGem's dispatcher can sit in its place (LocalEnvironmentManager.ensureTermuxApiDispatcher). Without the
+     * so QyroCode's dispatcher can sit in its place (LocalEnvironmentManager.ensureTermuxApiDispatcher). Without the
      * package (yet), the diversion is only registered: when it is installed later, its file goes to .distrib straight
      * away. True when diverted.
      */
@@ -317,7 +365,7 @@ object TermuxRelocation {
         val path = "libexec/termux-api"
         val current = File(prefixDir, path)
         val isLink = try { OsConstants.S_ISLNK(Os.lstat(current.absolutePath).st_mode) } catch (_: Exception) { false }
-        // a symlink there is the package's (moved aside); a plain file is AntiGem's own dispatcher (stays)
+        // a symlink there is the package's (moved aside); a plain file is QyroCode's own dispatcher (stays)
         return ensureDiverted(prefixDir, "/data/data/$pkg/files/usr", path, rename = isLink)
     }
 
@@ -329,7 +377,7 @@ object TermuxRelocation {
 
     /**
      * Diverts [path] (relative to the prefix) to `<path>.distrib` with dpkg-divert, so the package that owns it
-     * installs its new versions there and the file in its place can be AntiGem's. [rename]: move the file there now
+     * installs its new versions there and the file in its place can be QyroCode's. [rename]: move the file there now
      * (it must exist). True when it is diverted (now or before); false when it couldn't be (e.g. apt is running and
      * holds the lock: tried again at the next start).
      */
@@ -388,7 +436,7 @@ object TermuxRelocation {
         } + "s/$oldRegex/$pkg/g; s/${placeholder.replace(".", "\\.")}/$TERMUX_PACKAGE/g"
         return """
             |#!$prefix/bin/sh
-            |# Written by AntiGem (edits are overwritten). Termux packages are built for /data/data/$TERMUX_PACKAGE.
+            |# Written by QyroCode (edits are overwritten). Termux packages are built for /data/data/$TERMUX_PACKAGE.
             |# Reads .deb paths on stdin (apt's DPkg::Pre-Install-Pkgs hook, apt.conf.d/99antigem-relocate, and the dpkg
             |# wrapper call it) and rewrites each .deb in place for $pkg: every "$TERMUX_PACKAGE" in paths, file contents,
             |# symlinks and maintainer scripts becomes "$pkg" (same length, so binaries keep their layout).
@@ -417,7 +465,7 @@ object TermuxRelocation {
             |    if [ ! -d "${'$'}work/pkg/data/data/${'$'}OLD" ] && ! grep -rqF "${'$'}OLD" "${'$'}work/pkg" 2>/dev/null; then
             |        rm -rf "${'$'}work"; return 0
             |    fi
-            |    echo "AntiGem: adapting ${'$'}{1##*/} for ${'$'}NEW"
+            |    echo "QyroCode: adapting ${'$'}{1##*/} for ${'$'}NEW"
             |    if [ -d "${'$'}work/pkg/data/data/${'$'}OLD" ]; then
             |        mv "${'$'}work/pkg/data/data/${'$'}OLD" "${'$'}work/pkg/data/data/${'$'}NEW" || { rm -rf "${'$'}work"; return 1; }
             |    fi
@@ -461,7 +509,7 @@ object TermuxRelocation {
             |    if [ "${'$'}APT_MODE" = 1 ]; then
             |        case "${'$'}deb" in */cache/apt/archives/*) ;; *) continue ;; esac
             |    fi
-            |    relocate_deb "${'$'}deb" || { echo "AntiGem: could not adapt ${'$'}deb" >&2; fail=1; }
+            |    relocate_deb "${'$'}deb" || { echo "QyroCode: could not adapt ${'$'}deb" >&2; fail=1; }
             |done
             |exit ${'$'}fail
             |""".trimMargin()
@@ -470,7 +518,7 @@ object TermuxRelocation {
     /** Installed as bin/dpkg (the real one is bin/dpkg.distrib): adapts .debs given by hand before dpkg installs them. */
     internal fun dpkgWrapper(prefix: String, relocator: String): String = """
         |#!$prefix/bin/sh
-        |# Written by AntiGem (edits are overwritten). The real dpkg is dpkg.distrib (moved there with dpkg-divert, so
+        |# Written by QyroCode (edits are overwritten). The real dpkg is dpkg.distrib (moved there with dpkg-divert, so
         |# dpkg upgrades keep it there). Termux .debs are built for /data/data/$TERMUX_PACKAGE: when dpkg installs .deb
         |# files given by hand (dpkg -i x.deb, dpkg -R folder), copies of them are rewritten for this app first; the
         |# files themselves stay. apt (which holds the frontend lock) has rewritten the .debs it downloaded already
@@ -540,7 +588,7 @@ object TermuxRelocation {
         |    shift
         |    i=${'$'}((i + 1))
         |    if needs "${'$'}a"; then
-        |        adapt "${'$'}a" || { echo "dpkg (AntiGem): could not adapt ${'$'}a" >&2; exit 1; }
+        |        adapt "${'$'}a" || { echo "dpkg (QyroCode): could not adapt ${'$'}a" >&2; exit 1; }
         |        a=${'$'}adapted
         |    elif [ "${'$'}recursive" = 1 ] && [ -d "${'$'}a" ] && dir_needs "${'$'}a"; then
         |        # a folder with the same .debs: adapted copies of those that need it, links to the others
@@ -549,7 +597,7 @@ object TermuxRelocation {
         |        find -L "${'$'}a" -type f -name '*.deb' > "${'$'}work/list${'$'}i"
         |        while IFS= read -r d; do
         |            if needs "${'$'}d"; then
-        |                adapt "${'$'}d" || { echo "dpkg (AntiGem): could not adapt ${'$'}d" >&2; exit 1; }
+        |                adapt "${'$'}d" || { echo "dpkg (QyroCode): could not adapt ${'$'}d" >&2; exit 1; }
         |                mv "${'$'}adapted" "${'$'}dir/"
         |            else
         |                n=${'$'}((n + 1))

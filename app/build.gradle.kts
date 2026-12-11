@@ -172,6 +172,10 @@ android {
         // kept so 32-bit ARM phones can install the app and use server mode (bridge on a PC); x86/x86_64 copies of
         // dependency libraries stay out of it. The x86_64 build has only x86_64 ones.
         ndk { abiFilters += if (isX86) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
+        // TermuxRelocation rewrites every "com.termux" a script or rootfs holds to the running package, so the manifest
+        // declares its Termux components as <termuxPackage>.app.*: the release package here, ai.qyrodev in debug (the
+        // debug sources carry ai.qyrodev.app.*, src/debug/java)
+        manifestPlaceholders["termuxPackage"] = "ai.qyrocod"
         // "arm64" or "x86_64": picks the glibc loader and the bundled glibc at run time
         buildConfigField("String", "TARGET_ABI", "\"$targetAbi\"")
         // "", "-chroot" or "-x86_64": the release file the in-app updater downloads (AntiGem-v<version><suffix>.apk)
@@ -216,6 +220,8 @@ android {
     // release (ai.qyrocod) 1236/1237/8767, debug (ai.qyrodev, see androidComponents below) 1238/1239/8768
     buildTypes {
         debug {
+            // x86_64 debug builds keep the release package (see androidComponents below)
+            manifestPlaceholders["termuxPackage"] = if (isX86) "ai.qyrocod" else "ai.qyrodev"
             buildConfigField("int", "BRIDGE_PORT", "1238")
             buildConfigField("int", "HUB_PORT", "1239")
             buildConfigField("int", "BROWSER_MCP_PORT", "8768")
@@ -284,6 +290,9 @@ android {
         // On-device models: LiteRT-LM's native library (22 MB) is not in the APK. The bridge downloads it from Google's
         // Maven when the user turns the feature on, and LocalLlmEngine loads it with System.load (pkg/localllm)
         excludes += "**/liblitertlm_jni.so"
+        // the bridge is executed (not loaded): it must be extracted to nativeLibraryDir, where LocalServerManager
+        // copies it from
+        useLegacyPackaging = true
       }
     }
 
@@ -487,6 +496,21 @@ val compressAgyIdeBridge = tasks.register<Exec>("compressAgyIdeBridge") {
   commandLine("sh", "-c", "xz -6 -T1 -c \"$1\" > \"$2\"", "sh", rawFile.absolutePath, File(binDir, "agy_ide_bridge.xz").absolutePath)
 }
 
+// The bridge is also shipped as a native library (src/main/jniLibs/<abi>/libagy_ide_bridge.so): Android extracts it
+// into the app's native library folder, where an executable also runs on Android 10+. LocalServerManager copies it into
+// the Linux bin/ at start and falls back to the xz asset when the native library was not extracted. Only arm64 builds
+// bundle it; the x86_64 one keeps the asset.
+val bundleBridgeJniLib = tasks.register<Copy>("bundleBridgeJniLib") {
+  dependsOn(buildAgyIdeBridge)
+  onlyIf { !isX86 }
+  from(agyIdeBridgeRaw)
+  into(layout.projectDirectory.dir("src/main/jniLibs/arm64-v8a"))
+  rename { "libagy_ide_bridge.so" }
+  doFirst {
+    delete(layout.projectDirectory.file("src/main/jniLibs/arm64-v8a/libagy_ide_bridge.so"))
+  }
+}
+
 // The Network Interceptor engine built from ../netcap for the builds that pack it (bundlesNetcap: debug ones by
 // default), xz-compressed into their own assets by NetcapAssetTask. Release builds download the pinned one instead.
 val netcapRaw = layout.buildDirectory.file("intermediates/netcap/netcap")
@@ -560,7 +584,7 @@ val copyScriptsToAssets = tasks.register<Copy>("copyScriptsToAssets") {
 }
 
 tasks.named("preBuild") {
-  dependsOn(compressAgyIdeBridge, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  dependsOn(compressAgyIdeBridge, bundleBridgeJniLib, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
 }
 
 
@@ -1160,7 +1184,7 @@ androidComponents {
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateStrings, GenerateStringsTask::outputDir)
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateSettingsIndex, GenerateSettingsIndexTask::outputDir)
 
-        // Debug builds are their own app, ai.qyrodev ("QyroCode Dev"), so they install next to the release one. It must
+        // Debug builds are their own app, ai.qyrodev (the same "QyroCode" name), so they install next to the release one. It must
         // have the length of com.termux (10): the Termux packages are rewritten for it byte for byte.
         // TEMPORARY: x86_64 debug builds stay ai.qyrocod while the x86_64 rootfs is made on the emulator (its backup
         // must have ai.qyrocod paths). Remove `&& !isX86` once that rootfs is hosted.

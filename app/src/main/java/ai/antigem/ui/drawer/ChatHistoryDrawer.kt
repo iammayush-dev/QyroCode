@@ -165,6 +165,9 @@ fun ChatHistoryDrawer(
     var showExitConfirmDialog by remember { mutableStateOf(false) }
     var conversationToDelete by remember { mutableStateOf<Conversation?>(null) }
     var isInitialGracePeriod by remember { mutableStateOf(true) }
+    // the header's power button: starts everything when the agents are offline, asks to exit when the server runs
+    val localServerStatus by ai.antigem.data.local.LocalServerManager.status.collectAsState()
+    val localServerRunning = localServerStatus is ai.antigem.data.local.LocalServerStatus.Running
 
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(3500)
@@ -640,7 +643,7 @@ fun ChatHistoryDrawer(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "AntiGem",
+                    text = "QyroCode",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.3).sp,
@@ -668,19 +671,31 @@ fun ChatHistoryDrawer(
                     }
                 }
 
-                // Exit app: quiet until pressed (it asks first)
+                // Power: starts the foreground service and the local bridge (all enabled agents online) when they are
+                // not running; when they are, it asks whether to exit the app
                 Box(
                     modifier = Modifier
                         .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(36.dp)
                         .clip(CircleShape)
-                        .clickable { showExitConfirmDialog = true },
+                        .clickable {
+                            if (localServerRunning) {
+                                showExitConfirmDialog = true
+                            } else if (!ai.antigem.data.local.LocalEnvironmentManager.isInstalled(context)) {
+                                AppToastHelper.showToast(L.settings.troubleshoot.fEnvTitle)
+                            } else {
+                                ai.antigem.data.service.AntiGemService.start(context, fromForeground = true)
+                                ai.antigem.data.local.LocalServerManager.startServer(context, forceRestart = false)
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.PowerSettingsNew,
-                        contentDescription = L.drawer.chatHistoryDrawer.exitApp,
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
+                        contentDescription = if (localServerRunning) L.drawer.chatHistoryDrawer.exitApp
+                        else L.drawer.chatHistoryDrawer.startAgents,
+                        tint = if (localServerRunning) MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
+                        else ai.antigem.theme.AppColors.success,
                         modifier = Modifier.size(19.dp)
                     )
                 }

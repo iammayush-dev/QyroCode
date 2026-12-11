@@ -72,13 +72,21 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         const val ACTION_STOP_SERVICE = "ai.antigem.service_stop"
 
         /**
-         * [fromForeground]: called while an AntiGem screen is up. Then a plain startService() is used: onCreate still
+         * The Termux service component of this build (`<applicationId>.app.TermuxService`): the manifest declares that
+         * class for the release package, and the debug one declares `ai.qyrodev.app.TermuxService` (build.gradle.kts
+         * sets the termuxPackage placeholder; src/debug/java holds that class).
+         */
+        fun serviceIntent(context: Context): Intent =
+            Intent().setClassName(context, "${ai.antigem.BuildConfig.APPLICATION_ID}.app.TermuxService")
+
+        /**
+         * [fromForeground]: called while a QyroCode screen is up. Then a plain startService() is used: onCreate still
          * makes it a foreground service, but without startForegroundService()'s deadline (5 s on Android 8.x), which a
          * slow phone misses while the first screen is still being built (the service's onCreate waits behind it on
          * the main thread) and Android ends the app.
          */
         fun start(context: Context, fromForeground: Boolean = false) {
-            val intent = Intent(context, ai.qyrocod.app.TermuxService::class.java)
+            val intent = serviceIntent(context)
             if (fromForeground) {
                 try {
                     context.startService(intent)
@@ -96,7 +104,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context, ai.qyrocod.app.TermuxService::class.java).setAction(ACTION_STOP_SERVICE)
+            val intent = serviceIntent(context).setAction(ACTION_STOP_SERVICE)
             context.startService(intent)
         }
 
@@ -266,7 +274,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         )
 
         // Exit action
-        val exitIntent = Intent(this, ai.qyrocod.app.TermuxService::class.java).setAction(ACTION_STOP_SERVICE)
+        val exitIntent = Intent(this, javaClass).setAction(ACTION_STOP_SERVICE)
         val exitPendingIntent = PendingIntent.getService(
             this, 1, exitIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -274,7 +282,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
         // WakeLock toggle action
         val wakeAction = if (wakeLockHeld) ACTION_WAKE_UNLOCK else ACTION_WAKE_LOCK
-        val toggleWakeLockIntent = Intent(this, ai.qyrocod.app.TermuxService::class.java).setAction(wakeAction)
+        val toggleWakeLockIntent = Intent(this, javaClass).setAction(wakeAction)
         val wakePendingIntent = PendingIntent.getService(
             this, 2, toggleWakeLockIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

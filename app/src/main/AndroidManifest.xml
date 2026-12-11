@@ -52,6 +52,7 @@
 
     <application
         android:name=".AntiGemApplication"
+        android:extractNativeLibs="true"
         android:allowBackup="false"
         android:largeHeap="true"
         android:hasFragileUserData="true"
@@ -294,7 +295,7 @@
 
         <!-- Termux Open Activity (termux-open / termux-open-url / xdg-open activity intent targets) -->
         <activity
-            android:name="ai.qyrocod.app.TermuxOpenActivity"
+            android:name="${termuxPackage}.app.TermuxOpenActivity"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -309,7 +310,7 @@
 
         <!-- Termux System Receiver (termux-setup-storage, reload_style) -->
         <receiver
-            android:name="ai.qyrocod.app.TermuxSystemReceiver"
+            android:name="${termuxPackage}.app.TermuxSystemReceiver"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND">
             <intent-filter>
@@ -320,7 +321,7 @@
 
         <!-- Termux Open Receiver (termux-open, termux-open-url, xdg-open) -->
         <receiver
-            android:name="ai.qyrocod.app.TermuxOpenReceiver"
+            android:name="${termuxPackage}.app.TermuxOpenReceiver"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND">
             <intent-filter>
@@ -344,7 +345,7 @@
 
         <!-- Termux Service (termux-wake-lock, termux-wake-unlock, termux-service-stop) -->
         <service
-            android:name="ai.qyrocod.app.TermuxService"
+            android:name="${termuxPackage}.app.TermuxService"
             android:enabled="true"
             android:exported="true"
             android:permission="${applicationId}.permission.RUN_COMMAND"

@@ -59,11 +59,48 @@ object LocalServerManager {
         if (ChrootManager.isActive(context)) return true
         val binBridge = File(LocalEnvironmentManager.getBinDir(context), "agy_ide_bridge")
         if (binBridge.exists()) return true
+        if (nativeBridgeFile(context) != null) return true
         return try {
             context.assets.list("bin")?.contains(BRIDGE_ASSET) == true
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * The bridge packaged as a native library (jniLibs/<abi>/libagy_ide_bridge.so, see bundleBridgeJniLib in
+     * app/build.gradle.kts): Android extracts it into the app's native library folder, a place executables run from
+     * even on Android 10+. Null when this build has none.
+     */
+    internal fun nativeBridgeFile(context: Context): File? =
+        File(context.applicationInfo.nativeLibraryDir, "libagy_ide_bridge.so").takeIf { it.isFile }
+
+    /**
+     * Puts the bridge in [binDir]: the native library copy when this build has one, the xz asset otherwise. The asset
+     * stays as the fallback for builds and devices where the native library was not extracted.
+     */
+    private fun installBridgeBinary(context: Context, binDir: File) {
+        val native = nativeBridgeFile(context)
+        if (native != null) {
+            try {
+                if (!binDir.exists()) binDir.mkdirs()
+                val target = File(binDir, "agy_ide_bridge")
+                val temp = File(binDir, "agy_ide_bridge.tmp")
+                native.inputStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+                temp.setExecutable(true, false)
+                temp.setReadable(true, false)
+                if (target.exists()) target.delete()
+                if (temp.renameTo(target)) {
+                    target.setExecutable(true, false)
+                    target.setReadable(true, false)
+                    return
+                }
+                temp.delete()
+            } catch (e: Exception) {
+                Log.w(TAG, "Native bridge copy failed, using the packaged asset", e)
+            }
+        }
+        extractAssetToBin(context, binDir, BRIDGE_ASSET, "agy_ide_bridge")
     }
 
     /** The IDE bridge is shipped xz-compressed (see compressAgyIdeBridge in app/build.gradle.kts). */
@@ -160,7 +197,7 @@ object LocalServerManager {
                 if (!binDir.exists()) {
                     binDir.mkdirs()
                 }
-                extractAssetToBin(context, binDir, BRIDGE_ASSET, "agy_ide_bridge")
+                installBridgeBinary(context, binDir)
                 try {
                     extractAssetToBin(context, binDir, "backup_bootstrap")
                 } catch (e: Exception) {
@@ -217,6 +254,9 @@ object LocalServerManager {
             val bridgeFile = File(binDir, "agy_ide_bridge")
 
             if (bridgeFile.exists() && bridgeFile.length() > 0) {
+                bridgeFile.copyTo(destFile, overwrite = true)
+            } else if (nativeBridgeFile(context) != null) {
+                installBridgeBinary(context, binDir)
                 bridgeFile.copyTo(destFile, overwrite = true)
             } else {
                 openBinAsset(context, BRIDGE_ASSET).use { input ->
@@ -432,7 +472,7 @@ object LocalServerManager {
         ai.antigem.data.adb.DeviceAccess.ensureTerminalCommands(appContext)
         // after an app update the package hooks and the dpkg wrapper are refreshed here too, not only in a new terminal
         TermuxRelocation.ensurePackageHooks(appContext)
-        // termux-* commands: AntiGem's dispatcher; then the default packages (termux-api, which provides the commands, and ripgrep)
+        // termux-* commands: QyroCode's dispatcher; then the default packages (termux-api, which provides the commands, and ripgrep)
         LocalEnvironmentManager.ensureTermuxApiDispatcher(appContext)
         LocalEnvironmentManager.ensureDefaultPackages(appContext)
 
@@ -491,7 +531,7 @@ object LocalServerManager {
 
     /**
      * The Ubuntu chroot: mounts it, puts this app's Linux bridge into it and starts the bridge there detached, so the
-     * exit setting can keep it working while AntiGem is closed. A bridge still running from before (closed with
+     * exit setting can keep it working while QyroCode is closed. A bridge still running from before (closed with
      * "Keep running") is kept when it is this app's bridge, so agents at work are not interrupted.
      * The Server Runner terminal follows the bridge's log.
      */

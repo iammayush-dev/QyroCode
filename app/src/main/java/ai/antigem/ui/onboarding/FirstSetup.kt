@@ -68,10 +68,11 @@ object FirstSetup {
         prefs?.edit()?.apply { if (value == null) remove(KEY_LINUX) else putString(KEY_LINUX, value.name) }?.apply()
     }
 
-    /** The agents ticked on the agents step (applied when the setup finishes); defaults to OpenCode + DeepSeek Harness. */
+    /** The agents ticked on the agents step (applied when the setup finishes); defaults to all of them. */
     val agents: Set<AgentKind>
         get() {
-            val saved = prefs?.getStringSet(KEY_AGENTS, null) ?: return setOf(AgentKind.OPENCODE, AgentKind.DSH)
+            val saved = prefs?.getStringSet(KEY_AGENTS, null)
+                ?: return ai.antigem.data.agent.AgentPreferences.DEFAULT_AGENTS
             return saved.mapNotNull { n -> AgentKind.entries.firstOrNull { it.name == n } }.toSet()
         }
 

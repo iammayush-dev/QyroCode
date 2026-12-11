@@ -107,7 +107,7 @@ class JarvisService : Service() {
 
     /**
      * Shows the notification and becomes a microphone foreground service. False when Android refuses: on Android 14+ a
-     * microphone service can't start while AntiGem is in the background (SecurityException /
+     * microphone service can't start while QyroCode is in the background (SecurityException /
      * ForegroundServiceStartNotAllowedException).
      */
     private fun enterForeground(): Boolean {

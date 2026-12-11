@@ -228,7 +228,7 @@ object BridgeInfo {
 
     // -------------------------------------------------------------------------------- agy minimum version
 
-    /** The oldest agy AntiGem supports well: an older one gets a one-time "Update Antigravity CLI" dialog. */
+    /** The oldest agy QyroCode supports well: an older one gets a one-time "Update Antigravity CLI" dialog. */
     const val AGY_MIN_VERSION = "1.5.20"
 
     /** The installed agy is older than [AGY_MIN_VERSION] (false while its version is unknown). */

@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
             android.webkit.WebView.enableSlowWholeDocumentDraw()
         } catch (_: Exception) {
         }
-        // web data in a spare folder because an old AntiGem process is stuck closing: says so once
+        // web data in a spare folder because an old QyroCode process is stuck closing: says so once
         ai.antigem.ui.browser.WebViewDataDir.noticeIfSpare(this)
 
         if (ai.antigem.ui.components.PermissionUtils.hasNotificationPermission(this)) {
@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
         if (ai.antigem.data.jarvis.JarvisPreferences.UI_ENABLED) {
             ai.antigem.ui.jarvis.JarvisFloating.attach(this)
         }
-        // the pet over other apps (Settings → Pets → Outside AntiGem)
+        // the pet over other apps (Settings → Pets → Outside QyroCode)
         ai.antigem.ui.components.pet.PetFloating.attach(this, chatViewModel)
         ai.antigem.data.agent.ChatCompletionMonitor.start(application, chatViewModel)
         // notifications and the in-app banner when a chat needs you or finishes (Settings → Agents)
@@ -1242,7 +1242,7 @@ class MainActivity : ComponentActivity() {
                                 // another chat needs you or has finished: a small banner at the top
                                 ai.antigem.ui.attention.AttentionBanner()
 
-                                // the "Is AntiGem being good to you?" ask (Settings → Donate): after a reply finishes, days
+                                // the "Is QyroCode being good to you?" ask (Settings → Donate): after a reply finishes, days
                                 // into using the app, at most twice in all; nothing at start-up
                                 ai.antigem.ui.donate.DonateAskHost(
                                     prefs = chatViewModel.authPreferences,
@@ -1390,7 +1390,7 @@ class MainActivity : ComponentActivity() {
             ai.antigem.data.service.AntiGemService.start(this, fromForeground = true)
             ai.antigem.data.local.LocalServerManager.autoStartOnAppLaunch(this)
         }
-        // the chroot's DNS: a network switch the callback missed while AntiGem was in the background (no root call when unchanged)
+        // the chroot's DNS: a network switch the callback missed while QyroCode was in the background (no root call when unchanged)
         val chroot = ai.antigem.data.local.chroot.ChrootManager
         if (chroot.isActiveNow()) chroot.scope.launch { chroot.refreshDns(applicationContext) }
     }
@@ -1445,7 +1445,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Files opened with or shared to AntiGem. Shared conversations (.antigem) import directly; everything else (one file,
+     * Files opened with or shared to QyroCode. Shared conversations (.antigem) import directly; everything else (one file,
      * many files, or plain text / code) asks first: open in the code editor, preview, or save to a folder.
      */
     private fun handleIncomingFileIntent(intent: Intent?) {
@@ -1455,7 +1455,7 @@ class MainActivity : ComponentActivity() {
         val share = ai.antigem.data.files.IncomingShare
         // links (OAuth callbacks, web pages) are not files
         val fileUris = share.urisOf(intent).filter { it.scheme == "content" || it.scheme == "file" }
-        // another app can't make AntiGem open AntiGem's own private files (logins, keys, settings) for it
+        // another app can't make QyroCode open QyroCode's own private files (logins, keys, settings) for it
         val uris = fileUris.filter { ai.antigem.data.files.IncomingUriGuard.allowed(this, intent, it) }
         if (uris.size < fileUris.size) ai.antigem.data.files.IncomingUriGuard.toastRefused(this)
         if (fileUris.isNotEmpty() && uris.isEmpty()) return
@@ -1474,11 +1474,11 @@ class MainActivity : ComponentActivity() {
                 chatViewModel.loadSharedConversationFromUri(this, item.uri!!, item.name)
                 return
             }
-            // a mini app package opened with / shared to "AntiGem" instead of "Mini app installer": install it
+            // a mini app package opened with / shared to "QyroCode" instead of "Mini app installer": install it
             if (lower.endsWith(".agapp") || intent.type == ai.antigem.data.miniapps.MiniAppSigning.MIME) {
                 val install = Intent(this, ai.antigem.ui.miniapps.MiniAppInstallActivity::class.java).setAction(Intent.ACTION_VIEW)
                     .setDataAndType(item.uri, ai.antigem.data.miniapps.MiniAppSigning.MIME).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                // a private uri got here only from AntiGem itself (checked above): the installer may open it too
+                // a private uri got here only from QyroCode itself (checked above): the installer may open it too
                 if (ai.antigem.data.files.IncomingUriGuard.isAntiGemPrivate(this, item.uri!!)) ai.antigem.data.files.IncomingUriGuard.signOwn(this, install)
                 startActivity(install)
                 return

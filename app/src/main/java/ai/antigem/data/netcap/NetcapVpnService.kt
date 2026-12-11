@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The capture VPN: only the chosen apps go through it (addAllowedApplication), so the rest of the phone and AntiGem
+ * The capture VPN: only the chosen apps go through it (addAllowedApplication), so the rest of the phone and QyroCode
  * itself (agents, the engine's own connections) stay outside. The tunnel goes to the engine ([NetcapManager.sendTun]).
  * In root mode ([NetcapRootCapture], "Root (no VPN)") it runs as a plain foreground service without a tunnel: it keeps
  * the app alive and shows the notification, while iptables sends the apps to the engine.

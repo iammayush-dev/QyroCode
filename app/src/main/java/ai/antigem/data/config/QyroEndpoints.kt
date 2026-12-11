@@ -6,7 +6,7 @@ package ai.antigem.data.config
  * Forking or self-hosting QyroCode only requires updating the repository coordinates here.
  */
 object QyroEndpoints {
-    const val REPO_SLUG = "qyrocode/qyrocode"
+    const val REPO_SLUG = "iammayush-dev/QyroCode"
     const val REPO_URL = "https://github.com/$REPO_SLUG"
     const val REPO_DISPLAY = "github.com/$REPO_SLUG"
     const val RELEASES_URL = "$REPO_URL/releases"

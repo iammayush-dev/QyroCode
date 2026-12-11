@@ -3,7 +3,6 @@ package ai.antigem.ui.onboarding
 import ai.antigem.data.local.LocalEnvironmentManager
 import ai.antigem.data.preferences.TerminalLauncherManager
 import ai.antigem.data.updater.AppUpdateInfo
-import ai.antigem.domain.model.AgentKind
 import ai.antigem.i18n.L
 import ai.antigem.theme.AppColors
 import ai.antigem.theme.themeWallpaper
@@ -130,7 +129,7 @@ fun OnboardingHost(
         if (finishing) return
         finishing = true
         scope.launch {
-            val chosen = agents.ifEmpty { setOf(AgentKind.AGY) }
+            val chosen = agents.ifEmpty { ai.antigem.data.agent.AgentPreferences.DEFAULT_AGENTS }
             prefs.setGemmyEnabled(gemmy)
             prefs.setHasSeenGemmyIntro(true)
             prefs.setTerminalLauncherEnabled(terminalIcon)

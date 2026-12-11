@@ -129,7 +129,7 @@ private fun LocalInstallerState.isInstalling() =
         this is LocalInstallerState.Configuring || this is LocalInstallerState.Verifying
 
 /**
- * The setup's Linux step: how to install AntiGem's Linux (the full environment from GitHub or Hugging Face, a minimal
+ * The setup's Linux step: how to install QyroCode's Linux (the full environment from GitHub or Hugging Face, a minimal
  * base, a ZIP file, or the Ubuntu chroot on rooted phones), its progress, and the result.
  *
  * Skipping is only offered before the install starts (and after it failed): while it installs the page has no buttons
@@ -180,7 +180,7 @@ internal fun LinuxSetupStep(
 
     var source by rememberSaveable { mutableStateOf(SourceKind.FULL) }
     var zipUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var mirror by rememberSaveable { mutableStateOf(RootfsMirror.GITHUB) }
+    var mirror by rememberSaveable { mutableStateOf(RootfsMirror.HUGGING_FACE) }
     // the site of the last full download started here (null: the last install was something else)
     var lastMirror by rememberSaveable { mutableStateOf<RootfsMirror?>(null) }
     var showChrootSetup by remember { mutableStateOf(false) }
