@@ -194,7 +194,6 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     DEV_LOGS({ L.settings.developer.logsTitle }, { L.settings.developer.logsSubtitle }),
     DEV_RUNTIME({ L.settings.developer.runtimeTitle }, { L.settings.developer.runtimeSubtitle }),
     TROUBLESHOOT({ L.settings.dialog.troubleshoot }, { L.settings.dialog.troubleshootSubtitle }),
-    DONATE({ L.settings.dialog.donate }, { L.settings.dialog.donateSubtitle }),
     CHANGELOG({ L.settings.dialog.whatsNew }, { L.settings.dialog.everyAntigemVersionAndWhatChanged }),
     ABOUT({ L.settings.dialog.aboutInfo }, { L.settings.dialog.appVersionPackageDetailsAndBridge });
     val title: String get() = titleText()
@@ -1453,10 +1452,6 @@ private fun MainSettingsMenu(
                 if (ai.antigem.data.debug.DeveloperOptions.enabled) row(SettingsSection.DEVELOPER, Icons.Outlined.DeveloperMode, c.accentIndigo,
                     if (isFloatingDiagnosticsEnabled) L.settings.dialog.hudOn else null, if (isFloatingDiagnosticsEnabled) QuotaGreen else null) else null
             ),
-            // only once the donate link is public (always in debug builds)
-            listOfNotNull(
-                if (ai.antigem.ui.donate.Donate.enabled) row(SettingsSection.DONATE, Icons.Outlined.FavoriteBorder, c.accentPink) else null
-            )
         )
     )
 }
