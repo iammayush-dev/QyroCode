@@ -1266,6 +1266,10 @@ class MainActivity : ComponentActivity() {
                                 val securityReviewDone by prefsForNotices.hasCompletedSecurityReview.collectAsState(initial = true)
                                 val launcherQuestionDone by prefsForNotices.hasSeenTerminalLauncherOnboarding.collectAsState(initial = true)
                                 val gemmyIntroDone by prefsForNotices.hasSeenGemmyIntro.collectAsState(initial = true)
+                                // the developer welcome: after the first setup, once per app version
+                                var devWelcomeDue by remember {
+                                    mutableStateOf(ai.antigem.ui.devsupport.shouldShowDeveloperWelcome(this@MainActivity))
+                                }
                                 // "Meet Gemmy" isn't asked after the setup any more (new users pick it on the setup's "Make it
                                 // yours" page). Someone from before who never answered it never saw Gemmy: it is marked as
                                 // answered with Gemmy off, so Settings → Pets' switch works for them (the pet needs both).
@@ -1286,6 +1290,7 @@ class MainActivity : ComponentActivity() {
                                     languageUpdateOffer != null -> "language"
                                     !securityReviewDone && "security" !in answeredNotices -> "security"
                                     !launcherQuestionDone && "terminal_icon" !in answeredNotices -> "terminal_icon"
+                                    setupDone && devWelcomeDue -> "dev_welcome"
                                     else -> null
                                 }
                                 var shownNotice by remember { mutableStateOf<String?>(null) }
@@ -1350,6 +1355,13 @@ class MainActivity : ComponentActivity() {
                                         onDismiss = {
                                             answeredNotices = answeredNotices + "terminal_icon"
                                             noticeScope.launch { prefsForNotices.setHasSeenTerminalLauncherOnboarding(true) }
+                                        }
+                                    )
+                                    // one-time developer welcome after initial setup
+                                    "dev_welcome" -> ai.antigem.ui.devsupport.DeveloperSupportSheet(
+                                        onDismiss = {
+                                            devWelcomeDue = false
+                                            ai.antigem.ui.devsupport.markDeveloperWelcomeSeen(this@MainActivity)
                                         }
                                     )
                                     else -> Unit

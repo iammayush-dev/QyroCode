@@ -467,6 +467,7 @@ fun SettingsDialog(
     // Hoisted so the main list keeps its position while a sub-section is open
     val mainMenuScrollState = rememberScrollState()
     var showQuickProviderSetup by remember { mutableStateOf(false) }
+    var showDeveloperSupport by remember { mutableStateOf(false) }
 
     // ---- search: open over the pages; a result opens its page, and Back from there comes back to the results
     var searchOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -1176,7 +1177,8 @@ fun SettingsDialog(
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
-                        onOpenChangelog = { currentSection = SettingsSection.CHANGELOG }
+                        onOpenChangelog = { currentSection = SettingsSection.CHANGELOG },
+                        onOpenDeveloperSupport = { showDeveloperSupport = true }
                     )
                     SettingsSection.CHANGELOG -> ChangelogScreen(
                         cardBg = cardBg,
@@ -1236,6 +1238,11 @@ fun SettingsDialog(
             ai.antigem.ui.agents.QuickProviderSetupSheet(
                 authPreferences = authPrefs,
                 onDismiss = { showQuickProviderSetup = false }
+            )
+        }
+        if (showDeveloperSupport) {
+            ai.antigem.ui.devsupport.DeveloperSupportSheet(
+                onDismiss = { showDeveloperSupport = false }
             )
         }
     }
@@ -10019,7 +10026,8 @@ private fun DiagnosticsSubScreen(
 private fun AboutSubScreen(
     cardBg: Color,
     cardBorder: BorderStroke,
-    onOpenChangelog: () -> Unit = {}
+    onOpenChangelog: () -> Unit = {},
+    onOpenDeveloperSupport: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -10170,6 +10178,48 @@ private fun AboutSubScreen(
 
         // What's new: this version's changes, opens the full timeline
         WhatsNewCard(cardBg = cardBg, cardBorder = cardBorder, onClick = onOpenChangelog)
+
+        // Support the developer: the same welcome sheet, available any time
+        Card(
+            modifier = Modifier
+                .searchableSetting(
+                    SettingsSection.ABOUT,
+                    "Support the Developer (Buy Me a Coffee)",
+                    hint = "Meet the developer and support QyroCode",
+                    keywords = "developer support donate buy me a coffee upi"
+                )
+                .fillMaxWidth()
+                .clickable(onClick = onOpenDeveloperSupport),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.FavoriteBorder,
+                    contentDescription = null,
+                    tint = ClaudeTerracotta,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Support the Developer (Buy Me a Coffee)",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
 
         // 2. Package & Environment Details
         Card(

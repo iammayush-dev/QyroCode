@@ -1,0 +1,353 @@
+package ai.antigem.ui.devsupport
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import ai.antigem.BuildConfig
+import ai.antigem.R
+
+// -------------------------------------------------------------------------------------------------
+// Developer profile and payment configuration — the only values to edit when customizing this sheet.
+// Replace dev_avatar.png in app/src/main/res/drawable-nodpi/ with your own picture at any time.
+// -------------------------------------------------------------------------------------------------
+const val ENABLE_UPI_SUPPORT = true
+const val DEV_UPI_ID = "40044450@upi"
+const val DEV_PAYEE_NAME = "QyroCode"
+const val DEV_NAME = "Ayush"
+const val DEV_HANDLE = "@iammayush-dev"
+const val DEV_ROLE = "Creator & Lead Developer of QyroCode"
+const val DEV_BIO_PLACEHOLDER = "Developer bio placeholder — customize your story and message here anytime."
+
+private const val DEV_WELCOME_PREFS = "dev_welcome_prefs"
+private const val LAST_SEEN_DEV_WELCOME_VERSION_CODE = "last_seen_dev_welcome_version_code"
+
+/** The app version code that last saw the developer welcome sheet (0 = never). */
+fun lastSeenDevWelcomeVersionCode(context: Context): Int =
+    context.getSharedPreferences(DEV_WELCOME_PREFS, Context.MODE_PRIVATE)
+        .getInt(LAST_SEEN_DEV_WELCOME_VERSION_CODE, 0)
+
+/** Whether this app version's developer welcome still needs to be shown (once per version). */
+fun shouldShowDeveloperWelcome(context: Context): Boolean =
+    BuildConfig.VERSION_CODE > lastSeenDevWelcomeVersionCode(context)
+
+/** Marks the developer welcome as shown for this app version, so it does not repeat until the next version. */
+fun markDeveloperWelcomeSeen(context: Context) {
+    context.getSharedPreferences(DEV_WELCOME_PREFS, Context.MODE_PRIVATE)
+        .edit().putInt(LAST_SEEN_DEV_WELCOME_VERSION_CODE, BuildConfig.VERSION_CODE).apply()
+}
+
+private val AMOUNT_CHIPS = listOf("₹29", "₹49", "₹99")
+
+/**
+ * Developer Welcome & Support sheet: a portfolio-style developer profile (step 1) followed by a
+ * "Buy Me a Coffee" UPI support view (step 2). All surfaces, borders, typography and buttons come
+ * straight from MaterialTheme so the sheet follows every QyroCode theme.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DeveloperSupportSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var step by remember { mutableStateOf(0) }
+
+    fun close() {
+        markDeveloperWelcomeSeen(context)
+        onDismiss()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { close() },
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                (fadeIn(tween(220)) togetherWith fadeOut(tween(160)))
+            },
+            label = "developerSupportStep"
+        ) { current ->
+            when (current) {
+                0 -> DeveloperProfileStep(
+                    onNext = { step = 1 },
+                    onSkip = { close() }
+                )
+                else -> SupportStep(onDone = { close() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeveloperProfileStep(onNext: () -> Unit, onSkip: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            text = "Meet the Developer",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        // Circular profile photo with a subtle themed border ring.
+        Surface(
+            modifier = Modifier.size(100.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+            shadowElevation = 2.dp
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.dev_avatar),
+                contentDescription = "$DEV_NAME profile picture",
+                modifier = Modifier.size(88.dp).padding(5.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+        }
+
+        Text(
+            text = DEV_NAME,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer
+        ) {
+            Text(
+                text = DEV_HANDLE,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+        }
+
+        Text(
+            text = DEV_ROLE,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Text(
+                text = DEV_BIO_PLACEHOLDER,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Button(
+            onClick = onNext,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Next")
+        }
+        TextButton(onClick = onSkip) {
+            Text("Skip")
+        }
+    }
+}
+
+@Composable
+private fun SupportStep(onDone: () -> Unit) {
+    val context = LocalContext.current
+    var selectedAmount by remember { mutableStateOf("₹49") }
+    var customAmount by remember { mutableStateOf("") }
+
+    fun showToast(message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Outlined.FavoriteBorder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Buy Me a Coffee",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Support independent development of QyroCode",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AMOUNT_CHIPS.forEach { amount ->
+                FilterChip(
+                    selected = selectedAmount == amount,
+                    onClick = { selectedAmount = amount },
+                    label = { Text(amount) }
+                )
+            }
+        }
+
+        OutlinedTextField(
+            value = customAmount,
+            onValueChange = { value -> customAmount = value.filter { it.isDigit() } },
+            label = { Text("Custom amount (INR)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        // Native UPI ID card with a one-tap Copy action.
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "UPI ID",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = DEV_UPI_ID,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("UPI ID", DEV_UPI_ID))
+                    showToast("UPI ID copied to clipboard")
+                }) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copy")
+                }
+            }
+        }
+
+        Button(
+            onClick = {
+                val amount = customAmount.toIntOrNull()?.takeIf { it > 0 }?.toString()
+                    ?: selectedAmount.removePrefix("₹").takeIf { it.isNotBlank() }
+                val uri = buildString {
+                    append("upi://pay?pa=").append(DEV_UPI_ID)
+                    append("&pn=").append(DEV_PAYEE_NAME)
+                    append("&cu=INR")
+                    if (!amount.isNullOrBlank()) append("&am=").append(amount)
+                }
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+                try {
+                    context.startActivity(intent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    showToast("No UPI app is installed on this device")
+                }
+            },
+            enabled = ENABLE_UPI_SUPPORT,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Pay via UPI App")
+        }
+        TextButton(
+            onClick = onDone,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text("Done")
+        }
+    }
+}
