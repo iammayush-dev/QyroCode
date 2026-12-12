@@ -178,7 +178,7 @@ android {
         manifestPlaceholders["termuxPackage"] = "ai.qyrocod"
         // "arm64" or "x86_64": picks the glibc loader and the bundled glibc at run time
         buildConfigField("String", "TARGET_ABI", "\"$targetAbi\"")
-        // "", "-chroot" or "-x86_64": the release file the in-app updater downloads (AntiGem-v<version><suffix>.apk)
+        // "", "-chroot" or "-x86_64": the release file the in-app updater downloads (QyroCode-v<version><suffix>.apk)
         buildConfigField("String", "APK_SUFFIX", "\"$apkSuffix\"")
         // the Network Interceptor engine this APK downloads (NetcapManager checks the SHA-256)
         buildConfigField("String", "NETCAP_VERSION", "\"$netcapVersion\"")
