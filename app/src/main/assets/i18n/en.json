@@ -7672,6 +7672,8 @@
     "theme.appTheme.terminalAnsiColorValueValue2": "Terminal ANSI color {value} ({value2})",
     "theme.appTheme.fgOnBgHasContrastValue": "{fg} on {bg} has contrast {value} (needs at least {min})",
     "updater.appUpdate.newUpdateAvailable": "New Update Available",
+    "updater.appUpdate.openingInstaller": "Opening the system installer…",
+    "updater.appUpdate.allowInstallPrompt": "Allow QyroCode to install apps, then tap Install again.",
     "updater.appUpdate.criticalRelease": "Critical Release",
     "updater.appUpdate.releaseUpdate": "Release Update",
     "updater.appUpdate.whatsNew": "WHAT'S NEW",

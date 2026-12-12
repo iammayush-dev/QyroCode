@@ -13,6 +13,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +91,14 @@ fun markDeveloperWelcomeSeen(context: Context) {
         .edit().putInt(LAST_SEEN_DEV_WELCOME_VERSION_CODE, BuildConfig.VERSION_CODE).apply()
 }
 
-private val AMOUNT_CHIPS = listOf("₹29", "₹49", "₹99")
+/** A one-tap support tier: a friendly label and the amount (INR) it pays through UPI. */
+private data class SupportTier(val label: String, val amount: Int)
+
+private val SUPPORT_TIERS = listOf(
+    SupportTier("Buy Me a Tea", 29),
+    SupportTier("Buy Me a Coffee", 49),
+    SupportTier("Pizza", 99)
+)
 
 /**
  * Developer Welcome & Support sheet: a portfolio-style developer profile (step 1) followed by a
@@ -234,10 +243,12 @@ private fun DeveloperProfileStep(onNext: () -> Unit, onSkip: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SupportStep(onDone: () -> Unit) {
     val context = LocalContext.current
-    var selectedAmount by remember { mutableStateOf("₹49") }
+    // Buy Me a Coffee is the default tier; Tea and Pizza are one tap away.
+    var selectedTier by remember { mutableStateOf(SUPPORT_TIERS.first { it.label == "Buy Me a Coffee" }) }
     var customAmount by remember { mutableStateOf("") }
 
     fun showToast(message: String) {
@@ -261,7 +272,7 @@ private fun SupportStep(onDone: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Buy Me a Coffee",
+                    text = "Support the Developer",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -274,12 +285,15 @@ private fun SupportStep(onDone: () -> Unit) {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AMOUNT_CHIPS.forEach { amount ->
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SUPPORT_TIERS.forEach { tier ->
                 FilterChip(
-                    selected = selectedAmount == amount,
-                    onClick = { selectedAmount = amount },
-                    label = { Text(amount) }
+                    selected = selectedTier == tier,
+                    onClick = { selectedTier = tier },
+                    label = { Text("${tier.label} ₹${tier.amount}") }
                 )
             }
         }
@@ -335,7 +349,7 @@ private fun SupportStep(onDone: () -> Unit) {
         Button(
             onClick = {
                 val amount = customAmount.toIntOrNull()?.takeIf { it > 0 }?.toString()
-                    ?: selectedAmount.removePrefix("₹").takeIf { it.isNotBlank() }
+                    ?: selectedTier.amount.toString()
                 val uri = buildString {
                     append("upi://pay?pa=").append(DEV_UPI_ID)
                     append("&pn=").append(DEV_PAYEE_NAME)

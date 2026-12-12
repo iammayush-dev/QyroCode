@@ -1,5 +1,6 @@
 package ai.antigem.ui.updater
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -409,9 +410,18 @@ fun AppUpdateDialog(
 
                         Button(
                             onClick = {
+                                // Hands the downloaded APK to Android's installer, telling the user what happened.
+                                fun handOffToInstaller(file: File) {
+                                    val started = updateManager.installApk(file)
+                                    Toast.makeText(
+                                        context,
+                                        if (started) L.updater.appUpdate.openingInstaller else L.updater.appUpdate.allowInstallPrompt,
+                                        if (started) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                                    ).show()
+                                }
                                 if (downloadState is DownloadState.Completed) {
                                     val file = (downloadState as DownloadState.Completed).file
-                                    updateManager.installApk(file)
+                                    handOffToInstaller(file)
                                 } else if (downloadState !is DownloadState.Downloading) {
                                     coroutineScope.launch {
                                         downloadState = DownloadState.Downloading(0f, 0L, 0L)
@@ -420,9 +430,15 @@ fun AppUpdateDialog(
                                         }
                                         result.onSuccess { apkFile ->
                                             downloadState = DownloadState.Completed(apkFile)
-                                            updateManager.installApk(apkFile)
+                                            handOffToInstaller(apkFile)
                                         }.onFailure { err ->
-                                            downloadState = DownloadState.Error(err.message ?: "Unknown error")
+                                            val message = err.message ?: "Unknown error"
+                                            downloadState = DownloadState.Error(message)
+                                            Toast.makeText(
+                                                context,
+                                                L.updater.appUpdate.downloadFailedMessage(message),
+                                                Toast.LENGTH_LONG
+                                            ).show()
                                         }
                                     }
                                 }
